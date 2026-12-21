@@ -115,7 +115,7 @@ export default function DoctorsExplorer({ profileBase = "/doctors" }: { profileB
         </div>
       </div>
       {list.length ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{list.map((d) => <DoctorCard key={d.id} doctor={d} profileBase={profileBase} />)}</div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{list.map((d) => <DoctorCard key={d.id} doctor={d} profileBase={profileBase} />)}</div>
       ) : <div className="card"><EmptyState title="No doctors match your filters" text="Try removing a filter or searching a different name." action={<button className="btn-primary btn-sm" onClick={reset}>Clear filters</button>} /></div>}
     </div>
   );

@@ -9,7 +9,7 @@ import { money } from "@/lib/utilities";
 export default function DoctorCard({ doctor: d, profileBase = "/doctors" }: { doctor: Doctor; profileBase?: string }) {
   const available = d.availability.length > 0;
   return (
-    <article className="card card-hover group relative mx-auto flex w-full max-w-[265px] flex-col overflow-hidden !rounded-2xl p-0">
+    <article className="card card-hover group relative flex w-full flex-col overflow-hidden !rounded-2xl p-0">
       <div className="relative aspect-[4/3.6] w-full overflow-hidden bg-primary/10">
         {d.photo ? (
           // eslint-disable-next-line @next/next/no-img-element
