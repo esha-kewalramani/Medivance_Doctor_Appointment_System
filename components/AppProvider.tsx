@@ -163,7 +163,7 @@ export default function AppProvider({ children }: { children: ReactNode }) {
       const seedById = new Map(seed.doctors.map((sd) => [sd.id, sd]));
       saved.doctors = saved.doctors.map((doc) => {
         const sd = seedById.get(doc.id);
-        return sd ? { ...doc, fee: sd.fee } : doc;
+        return sd ? { ...doc, fee: sd.fee, specialization: sd.specialization } : doc;
       });
       const existingDocIds = new Set(saved.doctors.map((d) => d.id));
       for (const sd of seed.doctors) {
@@ -247,7 +247,7 @@ export default function AppProvider({ children }: { children: ReactNode }) {
             const docIds = new Set(d.doctors.map((x) => x.id));
             const mergedDoctors = d.doctors.map((doc) => {
               const sd = seedById.get(doc.id);
-              return sd ? { ...doc, fee: sd.fee } : doc;
+              return sd ? { ...doc, fee: sd.fee, specialization: sd.specialization } : doc;
             });
             for (const sd of seed.doctors) {
               if (!docIds.has(sd.id)) mergedDoctors.push(sd);
