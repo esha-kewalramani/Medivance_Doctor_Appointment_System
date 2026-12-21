@@ -35,15 +35,16 @@ export default function EmergencyButton() {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="fixed bottom-4 end-4 z-[60] inline-flex items-center gap-2 rounded-full border border-red-300/40 bg-red-600 px-3.5 py-3 text-sm font-bold sm:px-4 text-white shadow-[0_8px_28px_-6px_rgba(220,38,38,0.7)] transition hover:bg-red-500 focus-visible:outline-offset-4 print:hidden sm:bottom-6 sm:end-6"
+        className="fixed bottom-4 end-4 z-[60] grid h-12 w-12 place-items-center rounded-full border border-red-300/40 bg-red-600 text-white shadow-[0_8px_28px_-6px_rgba(220,38,38,0.7)] transition hover:scale-105 hover:bg-red-500 focus-visible:outline-offset-4 print:hidden sm:bottom-6 sm:end-6"
         aria-label="Open emergency help"
+        title="Emergency help"
         aria-haspopup="dialog"
       >
         <span className="relative grid h-5 w-5 place-items-center">
           <span className="absolute inset-0 animate-ping rounded-full bg-white/50" />
           <Siren className="relative h-5 w-5" />
         </span>
-        <span className="max-sm:sr-only">Emergency</span>
+        <span className="sr-only">Emergency</span>
       </button>
 
       <Modal open={open} onClose={() => setOpen(false)} title="Emergency help">

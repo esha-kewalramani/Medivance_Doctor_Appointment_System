@@ -1,5 +1,5 @@
 "use client";
-import { useState, useMemo } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import {
   MapPin,
@@ -19,7 +19,6 @@ import {
   ArrowRight,
   ChevronRight,
   Star,
-  Phone,
   ShieldCheck,
   CheckCircle2,
   AlertTriangle,
@@ -29,13 +28,14 @@ import {
   Footprints,
   Crosshair,
 } from "lucide-react";
-import { useApp } from "@/hooks/useApp";
+import { DEFAULT_CENTER, EMERGENCY_HOSPITALS, directionsHref, distanceKm } from "@/lib/emergency";
 
-// Predefined medical facility data matching the supplied reference dashboard
+export type FacilityCategory = "hospitals" | "doctors" | "pharmacies" | "clinics";
+
 export interface HealthcareFacility {
   id: string;
   name: string;
-  category: "hospitals" | "doctors" | "pharmacies" | "clinics";
+  category: FacilityCategory;
   speciality?: string;
   rating: number;
   reviewsCount?: string;
@@ -46,55 +46,28 @@ export interface HealthcareFacility {
   status: string;
   image: string;
   phone?: string;
-  doctorId?: string; // connects to booking system
+  doctorId?: string;
+  mapPos: { left: number; top: number };
 }
 
-const DEFAULT_FACILITIES: HealthcareFacility[] = [
-  // Hospitals
-  {
-    id: "hosp-1",
-    name: "City Care Hospital",
-    category: "hospitals",
-    rating: 4.8,
-    reviewsCount: "2.5k reviews",
-    distanceKm: 1.2,
-    lat: 24.869,
-    lng: 67.015,
-    address: "14 Health Avenue, Saddar, Karachi",
-    status: "Open 24/7 • Emergency Care",
-    image: "/images/nearby/hosp-citycare.jpg",
-    phone: "+92 21 3568 1100",
-  },
-  {
-    id: "hosp-2",
-    name: "Medivance Hospital",
-    category: "hospitals",
-    rating: 4.9,
-    reviewsCount: "3.1k reviews",
-    distanceKm: 2.1,
-    lat: 24.878,
-    lng: 67.028,
-    address: "Medivance Health Campus, Block 4, Clifton, Karachi",
-    status: "Open Now • 24/7 Trauma Center",
-    image: "/images/nearby/hosp-medivance.jpg",
-    phone: "+92 21 3589 1200",
-  },
-  {
-    id: "hosp-3",
-    name: "Elite Medical Center",
-    category: "hospitals",
-    rating: 4.7,
-    reviewsCount: "1.8k reviews",
-    distanceKm: 3.4,
-    lat: 24.851,
-    lng: 67.042,
-    address: "88 Shahrah-e-Faisal, Karachi",
-    status: "Open Now • Multi-Speciality",
-    image: "/images/nearby/hosp-elite.jpg",
-    phone: "+92 21 3432 4400",
-  },
+const HOSPITAL_META: Record<string, { rating: number; reviewsCount: string; distanceKm: number; image: string; mapPos: { left: number; top: number } }> = {
+  "hosp-1": { rating: 4.8, reviewsCount: "2.5k reviews", distanceKm: 1.2, image: "/images/nearby/hosp-citycare.jpg", mapPos: { left: 34, top: 38 } },
+  "hosp-2": { rating: 4.9, reviewsCount: "3.1k reviews", distanceKm: 2.1, image: "/images/nearby/hosp-medivance.jpg", mapPos: { left: 58, top: 35 } },
+  "hosp-3": { rating: 4.7, reviewsCount: "1.8k reviews", distanceKm: 3.4, image: "/images/nearby/hosp-elite.jpg", mapPos: { left: 74, top: 48 } },
+};
 
-  // Doctors
+const DEFAULT_FACILITIES: HealthcareFacility[] = [
+  ...EMERGENCY_HOSPITALS.map((h) => ({
+    id: h.id,
+    name: h.name,
+    category: "hospitals" as const,
+    ...HOSPITAL_META[h.id],
+    lat: h.lat,
+    lng: h.lng,
+    address: h.address,
+    status: h.note.replace(" - ", " • "),
+    phone: h.phone,
+  })),
   {
     id: "doc-1",
     name: "Dr. Ayesha Khan",
@@ -108,6 +81,7 @@ const DEFAULT_FACILITIES: HealthcareFacility[] = [
     status: "Available Today • 10:00 AM - 1:00 PM",
     image: "/images/nearby/doc-ayesha.jpg",
     doctorId: "d1",
+    mapPos: { left: 41, top: 69 },
   },
   {
     id: "doc-2",
@@ -122,6 +96,7 @@ const DEFAULT_FACILITIES: HealthcareFacility[] = [
     status: "Available Today • 2:00 PM - 6:00 PM",
     image: "/images/nearby/doc-hassan.jpg",
     doctorId: "d2",
+    mapPos: { left: 26, top: 61 },
   },
   {
     id: "doc-3",
@@ -136,9 +111,8 @@ const DEFAULT_FACILITIES: HealthcareFacility[] = [
     status: "Available Tomorrow • 11:00 AM - 3:00 PM",
     image: "/images/nearby/doc-sara.jpg",
     doctorId: "d3",
+    mapPos: { left: 72, top: 64 },
   },
-
-  // Pharmacies
   {
     id: "pharm-1",
     name: "HealthPlus Pharmacy",
@@ -152,6 +126,7 @@ const DEFAULT_FACILITIES: HealthcareFacility[] = [
     status: "Open 24 Hours • Free Home Delivery",
     image: "/images/nearby/pharm-healthplus.jpg",
     phone: "+92 21 3537 9900",
+    mapPos: { left: 64, top: 74 },
   },
   {
     id: "pharm-2",
@@ -166,9 +141,8 @@ const DEFAULT_FACILITIES: HealthcareFacility[] = [
     status: "Open Now • Closes 12:00 AM",
     image: "/facilities/11.jpg",
     phone: "+92 21 3452 7711",
+    mapPos: { left: 53, top: 78 },
   },
-
-  // Clinics
   {
     id: "clinic-1",
     name: "Al-Shifa Family Clinic",
@@ -182,6 +156,7 @@ const DEFAULT_FACILITIES: HealthcareFacility[] = [
     status: "Open Now • General & Pediatric OPD",
     image: "/facilities/04.jpg",
     phone: "+92 21 3521 8899",
+    mapPos: { left: 29, top: 47 },
   },
   {
     id: "clinic-2",
@@ -196,50 +171,63 @@ const DEFAULT_FACILITIES: HealthcareFacility[] = [
     status: "Open Now • Ultrasound & Lab Services",
     image: "/facilities/09.jpg",
     phone: "+92 21 3499 6600",
+    mapPos: { left: 66, top: 27 },
   },
 ];
 
-// Helper to compute Haversine distance
-function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const R = 6371; // Earth radius in km
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return Math.round(R * c * 10) / 10;
-}
+const CATEGORIES = [
+  { id: "all", label: "All", icon: Layers },
+  { id: "hospitals", label: "Hospitals", icon: Building2 },
+  { id: "doctors", label: "Doctors", icon: Stethoscope },
+  { id: "pharmacies", label: "Pharmacies", icon: Pill },
+  { id: "clinics", label: "Clinics", icon: Activity },
+] as const;
+
+const PIN_STYLE: Record<FacilityCategory, { bg: string; icon: typeof Building2 }> = {
+  hospitals: { bg: "bg-blue-600", icon: Building2 },
+  doctors: { bg: "bg-rose-500", icon: Stethoscope },
+  pharmacies: { bg: "bg-emerald-500", icon: Pill },
+  clinics: { bg: "bg-amber-500", icon: Activity },
+};
+
+const FEATURES = [
+  { icon: MapPin, title: "Real-Time", sub: "Location Tracking" },
+  { icon: Building2, title: "Find Nearest", sub: "Hospitals & Doctors" },
+  { icon: Navigation, title: "Get Directions", sub: "Instantly" },
+  { icon: ShieldCheck, title: "Safe & Secure", sub: "Navigation" },
+];
+
+const YOU_POS = { left: 46, top: 54 };
 
 export default function LiveLocationDashboard() {
-  const { session } = useApp();
-
-  // Location state
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [cityName, setCityName] = useState("Karachi, Pakistan");
   const [permissionStatus, setPermissionStatus] = useState<"idle" | "requesting" | "granted" | "denied">("idle");
   const [locationError, setLocationError] = useState<string | null>(null);
 
-  // Search & Filter state
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeCategory, setActiveCategory] = useState<"all" | "hospitals" | "doctors" | "pharmacies" | "clinics">("all");
+  const [activeCategory, setActiveCategory] = useState<"all" | FacilityCategory>("all");
 
-  // Map Controls State
-  const [mapType, setMapType] = useState<"map" | "satellite">("map");
+  const [mapType, setMapType] = useState<"map" | "satellite" | "live">("map");
   const [zoomLevel, setZoomLevel] = useState(14);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [selectedFacility, setSelectedFacility] = useState<HealthcareFacility | null>(DEFAULT_FACILITIES[1]); // Medivance Hospital preselected
+  const [selectedFacility, setSelectedFacility] = useState<HealthcareFacility | null>(DEFAULT_FACILITIES[1]);
   const [directionsFacility, setDirectionsFacility] = useState<HealthcareFacility | null>(null);
 
-  // Default Karachi Center Coordinates
-  const defaultCoords = { lat: 24.8607, lng: 67.0011 };
-  const currentCoords = userLocation || defaultCoords;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (directionsFacility) setDirectionsFacility(null);
+      else if (isFullscreen) setIsFullscreen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [directionsFacility, isFullscreen]);
 
-  // Request user geolocation
   const handleEnableLocation = () => {
     if (!navigator.geolocation) {
       setPermissionStatus("denied");
-      setLocationError("Geolocation is not supported by your browser. Using manual location.");
+      setLocationError("Geolocation is not supported by your browser. Using default Karachi center.");
       return;
     }
 
@@ -248,10 +236,9 @@ export default function LiveLocationDashboard() {
 
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const { latitude, longitude } = pos.coords;
-        setUserLocation({ lat: latitude, lng: longitude });
+        setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
         setPermissionStatus("granted");
-        setCityName("Detected: Nearby Karachi Region");
+        setCityName(`${pos.coords.latitude.toFixed(3)}, ${pos.coords.longitude.toFixed(3)} (GPS)`);
       },
       (err) => {
         setPermissionStatus("denied");
@@ -264,23 +251,18 @@ export default function LiveLocationDashboard() {
     );
   };
 
-  // Recalculate distances based on user location
   const facilities = useMemo(() => {
     if (!userLocation) return DEFAULT_FACILITIES;
     return DEFAULT_FACILITIES.map((fac) => {
-      const dist = calculateDistance(userLocation.lat, userLocation.lng, fac.lat, fac.lng);
-      return {
-        ...fac,
-        distanceKm: dist > 0.1 ? dist : fac.distanceKm,
-      };
+      const dist = distanceKm(userLocation.lat, userLocation.lng, fac.lat, fac.lng);
+      return { ...fac, distanceKm: dist > 0.1 ? dist : fac.distanceKm };
     });
   }, [userLocation]);
 
-  // Filtered facilities
   const filteredFacilities = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
     return facilities.filter((fac) => {
       const matchesCat = activeCategory === "all" || fac.category === activeCategory;
-      const q = searchQuery.toLowerCase().trim();
       const matchesSearch =
         !q ||
         fac.name.toLowerCase().includes(q) ||
@@ -291,37 +273,52 @@ export default function LiveLocationDashboard() {
     });
   }, [facilities, activeCategory, searchQuery]);
 
-  // Quick subsets
-  const nearbyHospitals = useMemo(() => facilities.filter((f) => f.category === "hospitals").slice(0, 3), [facilities]);
-  const nearbyDoctors = useMemo(() => facilities.filter((f) => f.category === "doctors").slice(0, 3), [facilities]);
-  const nearbyPharmacies = useMemo(() => facilities.filter((f) => f.category === "pharmacies").slice(0, 2), [facilities]);
+  // Keep selected facility valid and aligned with updated distances
+  const activeSelected = useMemo(() => {
+    if (!selectedFacility) return null;
+    return filteredFacilities.find((f) => f.id === selectedFacility.id) ?? null;
+  }, [filteredFacilities, selectedFacility]);
+
+  const isFiltered = activeCategory !== "all" || searchQuery.trim().length > 0;
+  const nearbyHospitals = useMemo(
+    () => (isFiltered ? filteredFacilities.filter((f) => f.category === "hospitals" || f.category === "clinics") : facilities.filter((f) => f.category === "hospitals")).slice(0, 4),
+    [filteredFacilities, facilities, isFiltered]
+  );
+  const nearbyDoctors = useMemo(() => filteredFacilities.filter((f) => f.category === "doctors").slice(0, 3), [filteredFacilities]);
+  const nearbyPharmacies = useMemo(
+    () => filteredFacilities.filter((f) => f.category === "pharmacies" || (isFiltered && f.category === "clinics")).slice(0, 3),
+    [filteredFacilities, isFiltered]
+  );
 
   const handleRefresh = () => {
     if (userLocation) {
       handleEnableLocation();
     } else {
       setUserLocation(null);
+      setCityName("Karachi, Pakistan");
       setPermissionStatus("idle");
       setLocationError(null);
+      setSearchQuery("");
+      setActiveCategory("all");
       setSelectedFacility(DEFAULT_FACILITIES[1]);
       setZoomLevel(14);
     }
   };
 
+  const mapScale = 1 + (zoomLevel - 14) * 0.12;
+  const routeFrom = `${YOU_POS.left}%`;
+  const routeFromY = `${YOU_POS.top}%`;
+
   return (
     <div className="container-x space-y-6 pt-3 pb-16">
-      {/* =========================================================================
-          SECTION A: MAIN BANNER (Hospital-and-Phone Supplied Image)
-          ========================================================================= */}
+      {/* SECTION A: MAIN BANNER */}
       <section className="card relative isolate overflow-hidden !rounded-3xl border border-line/40 bg-surface/40 shadow-lg">
-        {/* Full-width banner artwork behind the hero (phone + hospital stay fully visible on the right) */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/images/live-location-hero.jpg" alt="Healthcare Closer to You - Live Medical Location Tracking" className="loc-hero-img absolute inset-0 -z-20 h-full w-full object-cover object-right" />
         <div className="loc-hero-fade absolute inset-0 -z-10" />
         <div className="grid min-h-[300px] items-center gap-6 p-6 sm:p-8 lg:min-h-[340px] lg:grid-cols-12 lg:p-10">
-          {/* Left Hero Content */}
           <div className="z-10 flex flex-col justify-center space-y-4 lg:col-span-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3.5 py-1 text-xs font-semibold text-primary backdrop-blur-md w-fit">
+            <div className="inline-flex w-fit items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3.5 py-1 text-xs font-semibold text-primary backdrop-blur-md">
               <span className="relative flex h-2 w-2">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
@@ -329,7 +326,7 @@ export default function LiveLocationDashboard() {
               <span>Real-Time Medical GPS Navigation</span>
             </div>
 
-            <h1 className="font-display text-4xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl text-fg">
+            <h1 className="font-display text-4xl font-extrabold tracking-tight text-fg sm:text-5xl lg:text-6xl">
               <span className="inline-flex items-center gap-3">
                 <span className="grid h-12 w-12 place-items-center rounded-2xl bg-primary/20 text-primary">
                   <MapPin className="h-7 w-7" />
@@ -342,11 +339,11 @@ export default function LiveLocationDashboard() {
               Find nearby hospitals, doctors and healthcare facilities with real-time location services.
             </p>
 
-            <div className="pt-2 flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3 pt-2">
               <button
                 onClick={handleEnableLocation}
                 disabled={permissionStatus === "requesting"}
-                className="btn-primary !rounded-full !px-6 !py-3 shadow-md inline-flex items-center gap-2"
+                className="btn-primary inline-flex items-center gap-2 !rounded-full !px-6 !py-3 shadow-md"
               >
                 <Compass className={`h-4 w-4 ${permissionStatus === "requesting" ? "animate-spin" : ""}`} />
                 <span>
@@ -360,61 +357,58 @@ export default function LiveLocationDashboard() {
               </button>
 
               {permissionStatus === "granted" && (
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ok bg-ok/10 px-3 py-1.5 rounded-full border border-ok/30">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-ok/30 bg-ok/10 px-3 py-1.5 text-xs font-semibold text-ok">
                   <CheckCircle2 className="h-3.5 w-3.5" /> GPS Active
                 </span>
               )}
             </div>
 
-            {/* Permission feedback / notice */}
             {locationError && (
-              <div className="mt-2 flex items-center gap-2 rounded-xl border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-warn">
+              <div className="mt-2 flex items-center gap-2 rounded-xl border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-warn" role="status">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
                 <span>{locationError}</span>
               </div>
             )}
           </div>
-
         </div>
       </section>
 
-      {/* =========================================================================
-          CONTROL & FILTER BAR (Matching Reference Image)
-          ========================================================================= */}
-      <section className="card !rounded-2xl p-3 sm:p-4 shadow-sm">
+      {/* CONTROL & FILTER BAR */}
+      <section className="card !rounded-2xl p-3 shadow-sm sm:p-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          {/* Left: Your Location Indicator */}
           <div className="flex items-center gap-2.5 rounded-xl border border-line/50 bg-surface/60 px-3.5 py-2.5 sm:min-w-[240px]">
             <span className="relative flex h-3 w-3 shrink-0">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ok opacity-75" />
               <span className="relative inline-flex h-3 w-3 rounded-full bg-ok" />
             </span>
-            <div className="flex-1 min-w-0">
+            <div className="min-w-0 flex-1">
               <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted">Your Location</span>
               <p className="truncate text-xs font-bold text-fg sm:text-sm">{cityName}</p>
             </div>
             <button
               onClick={handleEnableLocation}
               title="Detect my current location"
-              className="grid h-7 w-7 place-items-center rounded-lg bg-primary/15 text-primary hover:bg-primary/25 transition"
+              aria-label="Detect my current location"
+              className="grid h-7 w-7 place-items-center rounded-lg bg-primary/15 text-primary transition hover:bg-primary/25"
             >
               <Navigation className="h-3.5 w-3.5" />
             </button>
           </div>
 
-          {/* Center: Search Bar */}
           <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search hospitals, doctors or specialities..."
-              className="input pl-10 pr-8 !py-2 text-xs sm:text-sm"
+              aria-label="Search nearby facilities"
+              className="input !py-2 pl-10 pr-8 text-xs sm:text-sm"
             />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery("")}
+                aria-label="Clear search"
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-fg"
               >
                 <X className="h-3.5 w-3.5" />
@@ -422,20 +416,14 @@ export default function LiveLocationDashboard() {
             )}
           </div>
 
-          {/* Right: Category Filters & Refresh */}
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            {[
-              { id: "all", label: "All", icon: Layers },
-              { id: "hospitals", label: "Hospitals", icon: Building2 },
-              { id: "doctors", label: "Doctors", icon: Stethoscope },
-              { id: "pharmacies", label: "Pharmacies", icon: Pill },
-              { id: "clinics", label: "Clinics", icon: Activity },
-            ].map(({ id, label, icon: Icon }) => {
+            {CATEGORIES.map(({ id, label, icon: Icon }) => {
               const active = activeCategory === id;
               return (
                 <button
                   key={id}
-                  onClick={() => setActiveCategory(id as any)}
+                  onClick={() => setActiveCategory(id)}
+                  aria-pressed={active}
                   className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
                     active
                       ? "bg-primary text-primary-fg shadow-sm"
@@ -448,11 +436,10 @@ export default function LiveLocationDashboard() {
               );
             })}
 
-            {/* Refresh Button */}
             <button
               onClick={handleRefresh}
               title="Reset view and reload distances"
-              className="inline-flex items-center gap-1 rounded-xl border border-line/50 bg-surface/50 px-3 py-2 text-xs font-semibold text-muted transition hover:bg-primary/10 hover:text-fg ml-auto sm:ml-0"
+              className="ml-auto inline-flex items-center gap-1 rounded-xl border border-line/50 bg-surface/50 px-3 py-2 text-xs font-semibold text-muted transition hover:bg-primary/10 hover:text-fg sm:ml-0"
             >
               <RotateCw className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Refresh</span>
@@ -461,181 +448,153 @@ export default function LiveLocationDashboard() {
         </div>
       </section>
 
-      {/* =========================================================================
-          MAIN 3-COLUMN DASHBOARD GRID (Matching Reference Image)
-          ========================================================================= */}
+      {/* MAIN 3-COLUMN DASHBOARD GRID */}
       <section className="grid gap-6 lg:grid-cols-12">
-        {/* -----------------------------------------------------------------------
-            LEFT COLUMN: Nearby Hospitals (Cards)
-            ----------------------------------------------------------------------- */}
+        {/* LEFT COLUMN: Nearby Hospitals & Clinics */}
         <aside className="space-y-4 lg:col-span-3">
           <div className="flex items-center justify-between pb-1">
-            <h2 className="font-display text-lg font-bold flex items-center gap-2">
+            <h2 className="flex items-center gap-2 font-display text-lg font-bold">
               <Building2 className="h-4 w-4 text-primary" />
-              Nearby Hospitals
+              {activeCategory === "clinics" ? "Nearby Clinics" : "Nearby Hospitals"}
             </h2>
             <span className="text-xs text-muted">{nearbyHospitals.length} Found</span>
           </div>
 
           <div className="space-y-3">
-            {nearbyHospitals.map((hosp) => {
-              const isSelected = selectedFacility?.id === hosp.id;
-              return (
-                <article
-                  key={hosp.id}
-                  onClick={() => setSelectedFacility(hosp)}
-                  className={`card card-hover cursor-pointer overflow-hidden !rounded-2xl p-3 border transition-all ${
-                    isSelected
-                      ? "border-primary bg-primary/10 shadow-md ring-1 ring-primary/40"
-                      : "border-line/40 hover:border-line"
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    {/* Thumbnail */}
-                    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-line/50">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={hosp.image} alt={hosp.name} className="h-full w-full object-cover" />
-                    </div>
-
-                    {/* Details */}
-                    <div className="min-w-0 flex-1">
-                      <h3 className="truncate font-semibold text-sm text-fg">{hosp.name}</h3>
-                      <div className="mt-1 flex items-center gap-2 text-xs text-muted">
-                        <span className="flex items-center gap-1 font-medium text-amber-500">
-                          <Star className="h-3 w-3 fill-amber-500" />
-                          {hosp.rating}
-                        </span>
-                        <span className="truncate">({hosp.reviewsCount})</span>
+            {nearbyHospitals.length === 0 ? (
+              <div className="card !rounded-2xl border border-line/40 p-4 text-center text-xs text-muted">
+                No matching hospitals or clinics in this filter.
+              </div>
+            ) : (
+              nearbyHospitals.map((hosp) => {
+                const isSelected = activeSelected?.id === hosp.id;
+                return (
+                  <article
+                    key={hosp.id}
+                    onClick={() => setSelectedFacility(hosp)}
+                    className={`card card-hover cursor-pointer overflow-hidden !rounded-2xl border p-3 transition-all ${
+                      isSelected ? "border-primary bg-primary/10 shadow-md ring-1 ring-primary/40" : "border-line/40 hover:border-line"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-line/50">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={hosp.image} alt={hosp.name} className="h-full w-full object-cover" />
                       </div>
-                      <div className="mt-1 flex items-center gap-2 text-[11px] font-semibold text-primary">
-                        <MapPin className="h-3 w-3" />
-                        <span>{hosp.distanceKm} km</span>
+                      <div className="min-w-0 flex-1">
+                        <h3 className="truncate text-sm font-semibold text-fg">{hosp.name}</h3>
+                        <div className="mt-1 flex items-center gap-2 text-xs text-muted">
+                          <span className="flex items-center gap-1 font-medium text-amber-500">
+                            <Star className="h-3 w-3 fill-amber-500" />
+                            {hosp.rating}
+                          </span>
+                          {hosp.reviewsCount && <span className="truncate">({hosp.reviewsCount})</span>}
+                        </div>
+                        <div className="mt-1 flex items-center gap-2 text-[11px] font-semibold text-primary">
+                          <MapPin className="h-3 w-3" />
+                          <span>{hosp.distanceKm} km</span>
+                        </div>
                       </div>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedFacility(hosp);
+                          setDirectionsFacility(hosp);
+                        }}
+                        title="View on map and get directions"
+                        aria-label={`Get directions to ${hosp.name}`}
+                        className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary/15 text-primary transition hover:bg-primary hover:text-primary-fg"
+                      >
+                        <ChevronRight className="h-4 w-4" />
+                      </button>
                     </div>
-
-                    {/* Arrow Action */}
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedFacility(hosp);
-                        setDirectionsFacility(hosp);
-                      }}
-                      title="View on map and get directions"
-                      className="grid h-8 w-8 place-items-center rounded-full bg-primary/15 text-primary hover:bg-primary hover:text-primary-fg transition shrink-0"
-                    >
-                      <ChevronRight className="h-4 w-4" />
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
+                  </article>
+                );
+              })
+            )}
           </div>
 
           <div className="pt-1">
             <button
-              onClick={() => setActiveCategory("hospitals")}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-line/50 bg-surface/40 py-2.5 text-xs font-semibold text-muted hover:bg-primary/10 hover:text-primary transition"
+              onClick={() => setActiveCategory(activeCategory === "hospitals" ? "all" : "hospitals")}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-line/50 bg-surface/40 py-2.5 text-xs font-semibold text-muted transition hover:bg-primary/10 hover:text-primary"
             >
-              <span>View All Nearby Hospitals</span>
+              <span>{activeCategory === "hospitals" ? "Show All Categories" : "View All Nearby Hospitals"}</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
         </aside>
 
-        {/* -----------------------------------------------------------------------
-            CENTER COLUMN: Interactive Map (With Satellite, Zoom, Location, Routes)
-            ----------------------------------------------------------------------- */}
-        <main className={`relative ${isFullscreen ? "fixed inset-0 z-50 p-4 bg-bg" : "lg:col-span-6"}`}>
-          <div className="card relative h-[480px] sm:h-[540px] w-full overflow-hidden !rounded-3xl border border-line/50 shadow-md">
-            {/* Map Canvas Background (Simulated street / satellite cartography) */}
-            <div
-              className={`absolute inset-0 transition-all duration-500 ${
-                mapType === "satellite"
-                  ? "bg-[#112233]"
-                  : "bg-gradient-to-br from-[#e8f1f5] via-[#dce8ee] to-[#d0dfe8] dark:from-[#0a1832] dark:via-[#0c1f40] dark:to-[#08152c]"
-              }`}
-            >
-              {/* Map grid lines & stylized road networks */}
-              <svg className="h-full w-full opacity-60" xmlns="http://www.w3.org/2000/svg">
-                <defs>
-                  <pattern id="roadPattern" width="120" height="120" patternUnits="userSpaceOnUse">
-                    <path
-                      d="M 0 60 L 120 60 M 60 0 L 60 120 M 0 0 L 120 120 M 0 120 L 120 0"
-                      stroke={mapType === "satellite" ? "#1e3a5f" : "#a8c0d2"}
-                      strokeWidth="1.5"
-                      strokeDasharray="6 4"
-                      className="dark:stroke-[#1b3460]"
-                    />
-                    <circle
-                      cx="60"
-                      cy="60"
-                      r="25"
-                      fill="none"
-                      stroke={mapType === "satellite" ? "#224269" : "#bcd2e0"}
-                      strokeWidth="1"
-                      className="dark:stroke-[#1c3969]"
-                    />
-                  </pattern>
-                </defs>
-                <rect width="100%" height="100%" fill="url(#roadPattern)" />
-              </svg>
-
-              {/* Coastline / water body curve matching Karachi coastline in reference */}
-              <div
-                className="absolute inset-y-0 left-0 w-2/5 opacity-40 pointer-events-none"
-                style={{
-                  background:
-                    mapType === "satellite"
-                      ? "radial-gradient(ellipse at 0% 50%, #0d274c 0%, transparent 80%)"
-                      : "radial-gradient(ellipse at 0% 50%, #89c0e2 0%, transparent 80%)",
-                }}
+        {/* CENTER COLUMN: Interactive Map */}
+        <main className={`relative ${isFullscreen ? "fixed inset-0 z-50 bg-bg p-4" : "lg:col-span-6"}`}>
+          <div className={`card relative w-full overflow-hidden !rounded-3xl border border-line/50 shadow-md ${isFullscreen ? "h-full" : "h-[480px] sm:h-[540px]"}`}>
+            {mapType === "live" ? (
+              <iframe
+                title="Live OpenStreetMap Healthcare View"
+                className="h-full w-full border-0"
+                loading="lazy"
+                src={(() => {
+                  const lat = activeSelected?.lat ?? userLocation?.lat ?? DEFAULT_CENTER.lat;
+                  const lng = activeSelected?.lng ?? userLocation?.lng ?? DEFAULT_CENTER.lng;
+                  const delta = Math.max(0.008, 0.045 - (zoomLevel - 11) * 0.005);
+                  const bbox = `${(lng - delta).toFixed(4)},${(lat - delta).toFixed(4)},${(lng + delta).toFixed(4)},${(lat + delta).toFixed(4)}`;
+                  return `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat.toFixed(4)},${lng.toFixed(4)}`;
+                })()}
               />
-            </div>
-
-            {/* Top Left: Map / Satellite Controls */}
-            <div className="absolute top-4 left-4 z-20 flex items-center rounded-xl border border-line/60 bg-surface/85 p-1 shadow-md backdrop-blur-md">
-              <button
-                onClick={() => setMapType("map")}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  mapType === "map"
-                    ? "bg-primary text-primary-fg shadow-sm"
-                    : "text-muted hover:text-fg"
-                }`}
-              >
-                Map
-              </button>
-              <button
-                onClick={() => setMapType("satellite")}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  mapType === "satellite"
-                    ? "bg-primary text-primary-fg shadow-sm"
-                    : "text-muted hover:text-fg"
-                }`}
-              >
-                Satellite
-              </button>
-            </div>
-
-            {/* Top Right: Fullscreen Toggle */}
-            <div className="absolute top-4 right-4 z-20">
-              <button
-                onClick={() => setIsFullscreen(!isFullscreen)}
-                title={isFullscreen ? "Exit Fullscreen" : "Fullscreen Map"}
-                className="grid h-9 w-9 place-items-center rounded-xl border border-line/60 bg-surface/85 text-muted shadow-md backdrop-blur-md hover:text-fg transition"
-              >
-                {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-              </button>
-            </div>
-
-            {/* Interactive Pins Placed on Map */}
-            <div className="relative h-full w-full">
-              {/* User Current Location Pin with Beacon Ripple */}
+            ) : (
+            <div
+              className="relative h-full w-full origin-center transition-transform duration-300 ease-out"
+              style={{ transform: `scale(${mapScale})` }}
+            >
+              {/* Map Canvas Background */}
               <div
-                className="absolute transform -translate-x-1/2 -translate-y-1/2 z-20 cursor-pointer"
-                style={{ left: "48%", top: "50%" }}
-                onClick={() => {
-                  setCityName("Your Current Position");
-                }}
+                className={`absolute inset-0 transition-all duration-500 ${
+                  mapType === "satellite"
+                    ? "bg-[#112233]"
+                    : "bg-gradient-to-br from-[#e8f1f5] via-[#dce8ee] to-[#d0dfe8] dark:from-[#0a1832] dark:via-[#0c1f40] dark:to-[#08152c]"
+                }`}
+              >
+                <svg className="h-full w-full opacity-60" xmlns="http://www.w3.org/2000/svg">
+                  <defs>
+                    <pattern id="roadPattern" width="120" height="120" patternUnits="userSpaceOnUse">
+                      <path
+                        d="M 0 60 L 120 60 M 60 0 L 60 120 M 0 0 L 120 120 M 0 120 L 120 0"
+                        stroke={mapType === "satellite" ? "#1e3a5f" : "#a8c0d2"}
+                        strokeWidth="1.5"
+                        strokeDasharray="6 4"
+                        className="dark:stroke-[#1b3460]"
+                      />
+                      <circle
+                        cx="60"
+                        cy="60"
+                        r="25"
+                        fill="none"
+                        stroke={mapType === "satellite" ? "#224269" : "#bcd2e0"}
+                        strokeWidth="1"
+                        className="dark:stroke-[#1c3969]"
+                      />
+                    </pattern>
+                  </defs>
+                  <rect width="100%" height="100%" fill="url(#roadPattern)" />
+                </svg>
+
+                <div
+                  className="pointer-events-none absolute inset-y-0 left-0 w-2/5 opacity-40"
+                  style={{
+                    background:
+                      mapType === "satellite"
+                        ? "radial-gradient(ellipse at 0% 50%, #0d274c 0%, transparent 80%)"
+                        : "radial-gradient(ellipse at 0% 50%, #89c0e2 0%, transparent 80%)",
+                  }}
+                />
+              </div>
+
+              {/* User Current Location Pin */}
+              <div
+                className="absolute z-20 -translate-x-1/2 -translate-y-1/2 transform cursor-pointer"
+                style={{ left: routeFrom, top: routeFromY }}
+                onClick={handleEnableLocation}
+                title={`Center: ${userLocation ? `${userLocation.lat.toFixed(4)}, ${userLocation.lng.toFixed(4)}` : `${DEFAULT_CENTER.lat}, ${DEFAULT_CENTER.lng}`}`}
               >
                 <div className="relative flex items-center justify-center">
                   <span className="absolute h-14 w-14 animate-ping rounded-full bg-sky-400/30" />
@@ -644,35 +603,19 @@ export default function LiveLocationDashboard() {
                     <Crosshair className="h-4 w-4" />
                   </span>
                 </div>
-                <span className="mt-1 block rounded-md bg-black/75 px-1.5 py-0.5 text-[9px] font-bold text-white text-center shadow">
+                <span className="mt-1 block rounded-md bg-black/75 px-1.5 py-0.5 text-center text-[9px] font-bold text-white shadow">
                   You
                 </span>
               </div>
 
               {/* Route connecting user to selected facility */}
-              {selectedFacility && (
-                <svg className="absolute inset-0 h-full w-full pointer-events-none z-10" fill="none">
+              {activeSelected && (
+                <svg className="pointer-events-none absolute inset-0 z-10 h-full w-full" fill="none">
                   <line
-                    x1="48%"
-                    y1="50%"
-                    x2={
-                      selectedFacility.id === "hosp-2"
-                        ? "68%"
-                        : selectedFacility.id === "hosp-1"
-                        ? "24%"
-                        : selectedFacility.id === "doc-1"
-                        ? "26%"
-                        : "70%"
-                    }
-                    y2={
-                      selectedFacility.id === "hosp-2"
-                        ? "28%"
-                        : selectedFacility.id === "hosp-1"
-                        ? "34%"
-                        : selectedFacility.id === "doc-1"
-                        ? "68%"
-                        : "64%"
-                    }
+                    x1={routeFrom}
+                    y1={routeFromY}
+                    x2={`${activeSelected.mapPos.left}%`}
+                    y2={`${activeSelected.mapPos.top}%`}
                     stroke="#0284c7"
                     strokeWidth="3.5"
                     strokeDasharray="6 4"
@@ -681,95 +624,58 @@ export default function LiveLocationDashboard() {
                 </svg>
               )}
 
-              {/* Pin 1: Medivance Hospital (Top-Right) */}
-              <div
-                className="absolute transform -translate-x-1/2 -translate-y-1/2 z-20 cursor-pointer group"
-                style={{ left: "68%", top: "28%" }}
-                onClick={() => setSelectedFacility(DEFAULT_FACILITIES[1])}
-              >
-                <div className="relative flex flex-col items-center">
-                  <span className={`grid h-8 w-8 place-items-center rounded-full bg-blue-600 text-white shadow-lg ring-2 ring-white/60 transition group-hover:scale-110 ${selectedFacility?.id === "hosp-2" ? "ring-4 ring-primary scale-110 shadow-glow" : ""}`}>
-                    <Building2 className="h-4 w-4" />
-                  </span>
-                  <span className={`mt-1 rounded-md px-2 py-0.5 text-[10px] font-bold shadow border transition ${selectedFacility?.id === "hosp-2" ? "bg-primary text-primary-fg border-primary shadow-glow" : "bg-surface/90 border-line/40"}`}>
-                    Medivance Hospital
-                  </span>
-                </div>
-              </div>
+              {/* Dynamic Filtered Facility Pins */}
+              {filteredFacilities.map((fac) => {
+                const { bg, icon: PinIcon } = PIN_STYLE[fac.category];
+                const isActive = activeSelected?.id === fac.id;
+                return (
+                  <button
+                    key={fac.id}
+                    type="button"
+                    onClick={() => setSelectedFacility(fac)}
+                    style={{ left: `${fac.mapPos.left}%`, top: `${fac.mapPos.top}%` }}
+                    className={`group absolute -translate-x-1/2 -translate-y-1/2 transform cursor-pointer text-center transition ${isActive ? "z-25 scale-110" : "z-20"}`}
+                    aria-label={`Select ${fac.name}`}
+                  >
+                    <span className="relative flex flex-col items-center">
+                      <span
+                        className={`grid h-7 w-7 place-items-center rounded-full text-white shadow-md ring-2 transition group-hover:scale-110 ${bg} ${
+                          isActive ? "h-8 w-8 ring-primary shadow-xl" : "ring-white/60"
+                        }`}
+                      >
+                        <PinIcon className="h-3.5 w-3.5" />
+                      </span>
+                      <span className="mt-1 max-w-[110px] truncate rounded-md border border-line/40 bg-surface/90 px-1.5 py-0.5 text-[9px] font-bold shadow">
+                        {fac.name}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
 
-              {/* Pin 2: City Care Hospital (Top-Left) */}
-              <div
-                className="absolute transform -translate-x-1/2 -translate-y-1/2 z-20 cursor-pointer group"
-                style={{ left: "24%", top: "34%" }}
-                onClick={() => setSelectedFacility(DEFAULT_FACILITIES[0])}
-              >
-                <div className="relative flex flex-col items-center">
-                  <span className={`grid h-7 w-7 place-items-center rounded-full bg-blue-500 text-white shadow-md ring-2 ring-white/60 transition group-hover:scale-110 ${selectedFacility?.id === "hosp-1" ? "ring-4 ring-primary scale-110 shadow-glow" : ""}`}>
-                    <Building2 className="h-3.5 w-3.5" />
-                  </span>
-                  <span className={`mt-1 rounded-md px-1.5 py-0.5 text-[9px] font-bold shadow border transition ${selectedFacility?.id === "hosp-1" ? "bg-primary text-primary-fg border-primary shadow-glow" : "bg-surface/90 border-line/40"}`}>
-                    City Care
-                  </span>
-                </div>
-              </div>
-
-              {/* Pin 3: Dr. Ayesha Khan (Bottom-Left) */}
-              <div
-                className="absolute transform -translate-x-1/2 -translate-y-1/2 z-20 cursor-pointer group"
-                style={{ left: "26%", top: "68%" }}
-                onClick={() => setSelectedFacility(DEFAULT_FACILITIES[3])}
-              >
-                <div className="relative flex flex-col items-center">
-                  <span className={`grid h-7 w-7 place-items-center rounded-full bg-rose-500 text-white shadow-md ring-2 ring-white/60 transition group-hover:scale-110 ${selectedFacility?.id === "doc-1" ? "ring-4 ring-primary scale-110 shadow-glow" : ""}`}>
-                    <Stethoscope className="h-3.5 w-3.5" />
-                  </span>
-                  <span className={`mt-1 rounded-md px-1.5 py-0.5 text-[9px] font-bold shadow border transition ${selectedFacility?.id === "doc-1" ? "bg-primary text-primary-fg border-primary shadow-glow" : "bg-surface/90 border-line/40"}`}>
-                    Dr. Ayesha
-                  </span>
-                </div>
-              </div>
-
-              {/* Pin 4: HealthPlus Pharmacy (Bottom-Right) */}
-              <div
-                className="absolute transform -translate-x-1/2 -translate-y-1/2 z-20 cursor-pointer group"
-                style={{ left: "70%", top: "64%" }}
-                onClick={() => setSelectedFacility(DEFAULT_FACILITIES[6])}
-              >
-                <div className="relative flex flex-col items-center">
-                  <span className={`grid h-7 w-7 place-items-center rounded-full bg-emerald-500 text-white shadow-md ring-2 ring-white/60 transition group-hover:scale-110 ${selectedFacility?.id === "pharm-1" ? "ring-4 ring-primary scale-110 shadow-glow" : ""}`}>
-                    <Pill className="h-3.5 w-3.5" />
-                  </span>
-                  <span className={`mt-1 rounded-md px-1.5 py-0.5 text-[9px] font-bold shadow border transition ${selectedFacility?.id === "pharm-1" ? "bg-primary text-primary-fg border-primary shadow-glow" : "bg-surface/90 border-line/40"}`}>
-                    HealthPlus
-                  </span>
-                </div>
-              </div>
-
-              {/* Active Marker Card (Docked cleanly at bottom, leaving zoom controls free, zero clipping) */}
-              {selectedFacility && (
+              {/* Active Marker Tooltip / Card */}
+              {activeSelected && (
                 <div
-                  className="absolute z-30 animate-fadeUp bottom-3 left-3 right-16 sm:right-auto sm:w-80 sm:bottom-4 sm:left-4"
+                  className="animate-fadeUp absolute z-30 -translate-x-1/2 -translate-y-full transform pb-4"
+                  style={{
+                    left: `${Math.min(78, Math.max(22, activeSelected.mapPos.left))}%`,
+                    top: `${Math.max(24, activeSelected.mapPos.top - 2)}%`,
+                  }}
                 >
-                  <div className="card !rounded-2xl p-3 sm:p-3.5 shadow-2xl border border-primary/50 bg-surface/95 backdrop-blur-md">
-                    <div className="flex items-start justify-between gap-2.5">
-                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                        <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-line/50">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={selectedFacility.image} alt={selectedFacility.name} className="h-full w-full object-cover" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="font-bold text-xs sm:text-sm text-fg truncate">{selectedFacility.name}</p>
-                          <p className="text-[11px] text-muted flex flex-wrap items-center gap-1.5 mt-0.5">
-                            <span className="font-semibold text-primary">{selectedFacility.distanceKm} km</span>
-                            <span>•</span>
-                            <span className="text-ok font-medium">Open Now</span>
-                          </p>
-                        </div>
+                  <div className="card w-60 !rounded-xl border border-primary/40 bg-surface/95 p-3 shadow-2xl backdrop-blur-md">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-bold text-fg">{activeSelected.name}</p>
+                        <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted">
+                          <span className="font-semibold text-primary">{activeSelected.distanceKm} km</span>
+                          <span>•</span>
+                          <span className="truncate font-medium text-ok">{activeSelected.status.split("•")[0].trim()}</span>
+                        </p>
                       </div>
                       <button
                         onClick={() => setSelectedFacility(null)}
-                        className="grid h-6 w-6 place-items-center rounded-lg text-muted hover:bg-primary/10 hover:text-fg text-xs transition shrink-0"
-                        aria-label="Close"
+                        aria-label="Close facility card"
+                        className="text-xs text-muted hover:text-fg"
                       >
                         ✕
                       </button>
@@ -777,25 +683,16 @@ export default function LiveLocationDashboard() {
 
                     <div className="mt-2.5 flex items-center gap-2">
                       <button
-                        onClick={() => setDirectionsFacility(selectedFacility)}
-                        className="btn-primary !py-1.5 !px-3 !text-xs flex-1 inline-flex items-center justify-center gap-1.5"
+                        onClick={() => setDirectionsFacility(activeSelected)}
+                        className="btn-primary inline-flex flex-1 items-center justify-center gap-1 !px-2.5 !py-1 !text-[11px]"
                       >
-                        <Navigation className="h-3.5 w-3.5" />
+                        <Navigation className="h-3 w-3" />
                         <span>Directions</span>
                       </button>
-                      {selectedFacility.phone && (
-                        <a
-                          href={`tel:${selectedFacility.phone}`}
-                          className="btn-ghost !py-1.5 !px-2.5 !text-xs text-ok hover:bg-ok/10 shrink-0"
-                          title={`Call ${selectedFacility.name}`}
-                        >
-                          <Phone className="h-3.5 w-3.5" />
-                        </a>
-                      )}
-                      {selectedFacility.doctorId && (
+                      {activeSelected.doctorId && (
                         <Link
-                          href={`/patient/book?doctor=${selectedFacility.doctorId}`}
-                          className="btn-ghost !py-1.5 !px-3 !text-xs text-primary shrink-0"
+                          href={`/patient/book?doctor=${activeSelected.doctorId}`}
+                          className="btn-ghost !px-2.5 !py-1 !text-[11px] text-primary"
                         >
                           Book
                         </Link>
@@ -805,28 +702,64 @@ export default function LiveLocationDashboard() {
                 </div>
               )}
             </div>
+            )}
+
+            {/* Top Left: Map / Satellite / Live Street Controls */}
+            <div className="absolute left-4 top-4 z-20 flex items-center rounded-xl border border-line/60 bg-surface/85 p-1 shadow-md backdrop-blur-md">
+              {(["map", "satellite", "live"] as const).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setMapType(t)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    mapType === t ? "bg-primary text-primary-fg shadow-sm" : "text-muted hover:text-fg"
+                  }`}
+                >
+                  {t === "map" ? "Map" : t === "satellite" ? "Satellite" : "Street Map"}
+                </button>
+              ))}
+            </div>
+
+            {/* Top Right: Fullscreen Toggle */}
+            <div className="absolute right-4 top-4 z-20 flex items-center gap-2">
+              <span className="rounded-lg border border-line/60 bg-surface/85 px-2.5 py-1.5 text-[11px] font-semibold text-muted shadow-md backdrop-blur-md">
+                {zoomLevel}x
+              </span>
+              <button
+                onClick={() => setIsFullscreen(!isFullscreen)}
+                title={isFullscreen ? "Exit Fullscreen" : "Fullscreen Map"}
+                aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen Map"}
+                className="grid h-9 w-9 place-items-center rounded-xl border border-line/60 bg-surface/85 text-muted shadow-md backdrop-blur-md transition hover:text-fg"
+              >
+                {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+              </button>
+            </div>
 
             {/* Bottom Right: Zoom & Center GPS Controls */}
             <div className="absolute bottom-4 right-4 z-20 flex flex-col gap-1.5 rounded-xl border border-line/60 bg-surface/85 p-1 shadow-md backdrop-blur-md">
               <button
                 onClick={() => setZoomLevel((z) => Math.min(18, z + 1))}
+                disabled={zoomLevel >= 18}
                 title="Zoom In"
-                className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-primary/15 hover:text-fg transition"
+                aria-label="Zoom In"
+                className="grid h-8 w-8 place-items-center rounded-lg text-muted transition hover:bg-primary/15 hover:text-fg disabled:opacity-40"
               >
                 <ZoomIn className="h-4 w-4" />
               </button>
               <button
-                onClick={() => setZoomLevel((z) => Math.max(10, z - 1))}
+                onClick={() => setZoomLevel((z) => Math.max(11, z - 1))}
+                disabled={zoomLevel <= 11}
                 title="Zoom Out"
-                className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-primary/15 hover:text-fg transition"
+                aria-label="Zoom Out"
+                className="grid h-8 w-8 place-items-center rounded-lg text-muted transition hover:bg-primary/15 hover:text-fg disabled:opacity-40"
               >
                 <ZoomOut className="h-4 w-4" />
               </button>
-              <div className="h-[1px] bg-line/40 my-0.5" />
+              <div className="my-0.5 h-[1px] bg-line/40" />
               <button
                 onClick={handleEnableLocation}
                 title="Center on My Location"
-                className="grid h-8 w-8 place-items-center rounded-lg text-primary hover:bg-primary/20 transition"
+                aria-label="Center on My Location"
+                className="grid h-8 w-8 place-items-center rounded-lg text-primary transition hover:bg-primary/20"
               >
                 <Crosshair className="h-4 w-4" />
               </button>
@@ -834,163 +767,131 @@ export default function LiveLocationDashboard() {
           </div>
         </main>
 
-        {/* -----------------------------------------------------------------------
-            RIGHT COLUMN: Nearby Doctors & Nearby Pharmacies (Matching Reference)
-            ----------------------------------------------------------------------- */}
+        {/* RIGHT COLUMN: Nearby Doctors & Nearby Pharmacies */}
         <aside className="space-y-5 lg:col-span-3">
-          {/* Nearby Doctors Card */}
-          <div className="card !rounded-2xl p-4 border border-line/40 shadow-sm space-y-3">
+          <div className="card space-y-3 !rounded-2xl border border-line/40 p-4 shadow-sm">
             <div className="flex items-center justify-between pb-1">
-              <h2 className="font-display text-sm font-bold flex items-center gap-2">
+              <h2 className="flex items-center gap-2 font-display text-sm font-bold">
                 <Stethoscope className="h-4 w-4 text-primary" />
                 Nearby Doctors
               </h2>
-              <Link
-                href="/doctors"
-                className="text-[11px] font-semibold text-primary hover:underline inline-flex items-center gap-0.5"
-              >
+              <Link href="/doctors" className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-primary hover:underline">
                 View All <ArrowRight className="h-3 w-3" />
               </Link>
             </div>
 
             <div className="space-y-3">
-              {nearbyDoctors.map((doc) => (
-                <div key={doc.id} className="flex items-center justify-between gap-3 border-b border-line/30 pb-2.5 last:border-b-0 last:pb-0">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    {/* Doctor Photo */}
-                    <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full border border-primary/30 ring-1 ring-primary/20">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={doc.image} alt={doc.name} className="h-full w-full object-cover" />
-                    </div>
-
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-fg">{doc.name}</p>
-                      <p className="truncate text-[11px] text-muted">{doc.speciality}</p>
-                      <div className="mt-0.5 flex items-center gap-2 text-[10px] text-muted">
-                        <span className="flex items-center gap-0.5 text-amber-500 font-semibold">
-                          <Star className="h-2.5 w-2.5 fill-amber-500" />
-                          {doc.rating}
-                        </span>
-                        <span>•</span>
-                        <span className="text-primary font-medium">{doc.distanceKm} km</span>
+              {nearbyDoctors.length === 0 ? (
+                <p className="py-2 text-xs text-muted">No matching doctors in this filter.</p>
+              ) : (
+                nearbyDoctors.map((doc) => (
+                  <div key={doc.id} className="flex items-center justify-between gap-3 border-b border-line/30 pb-2.5 last:border-b-0 last:pb-0">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedFacility(doc)}
+                      className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                    >
+                      <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full border border-primary/30 ring-1 ring-primary/20">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={doc.image} alt={doc.name} className="h-full w-full object-cover" />
                       </div>
-                    </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-bold text-fg">{doc.name}</p>
+                        <p className="truncate text-[11px] text-muted">{doc.speciality}</p>
+                        <div className="mt-0.5 flex items-center gap-2 text-[10px] text-muted">
+                          <span className="flex items-center gap-0.5 font-semibold text-amber-500">
+                            <Star className="h-2.5 w-2.5 fill-amber-500" />
+                            {doc.rating}
+                          </span>
+                          <span>•</span>
+                          <span className="font-medium text-primary">{doc.distanceKm} km</span>
+                        </div>
+                      </div>
+                    </button>
+                    <Link href={`/patient/book?doctor=${doc.doctorId || "d1"}`} className="btn-primary shrink-0 !rounded-lg !px-3 !py-1.5 !text-xs">
+                      Book
+                    </Link>
                   </div>
-
-                  {/* Connects to existing booking wizard */}
-                  <Link
-                    href={`/patient/book?doctor=${doc.doctorId || "d1"}`}
-                    className="btn-primary !rounded-lg !px-3 !py-1.5 !text-xs shrink-0"
-                  >
-                    Book
-                  </Link>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
 
-          {/* Nearby Pharmacies & Clinics Card */}
-          <div className="card !rounded-2xl p-4 border border-line/40 shadow-sm space-y-3">
+          <div className="card space-y-3 !rounded-2xl border border-line/40 p-4 shadow-sm">
             <div className="flex items-center justify-between pb-1">
-              <h2 className="font-display text-sm font-bold flex items-center gap-2">
+              <h2 className="flex items-center gap-2 font-display text-sm font-bold">
                 <Pill className="h-4 w-4 text-emerald-500" />
                 Nearby Pharmacies
               </h2>
               <button
-                onClick={() => setActiveCategory("pharmacies")}
-                className="text-[11px] font-semibold text-primary hover:underline inline-flex items-center gap-0.5"
+                onClick={() => setActiveCategory(activeCategory === "pharmacies" ? "all" : "pharmacies")}
+                className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-primary hover:underline"
               >
-                View All <ArrowRight className="h-3 w-3" />
+                {activeCategory === "pharmacies" ? "Show All" : "View All"} <ArrowRight className="h-3 w-3" />
               </button>
             </div>
 
             <div className="space-y-3">
-              {nearbyPharmacies.map((pharm) => (
-                <div key={pharm.id} className="flex items-center justify-between gap-3 border-b border-line/30 pb-2.5 last:border-b-0 last:pb-0">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-line/50">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={pharm.image} alt={pharm.name} className="h-full w-full object-cover" />
-                    </div>
-
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-fg">{pharm.name}</p>
-                      <div className="mt-0.5 flex items-center gap-2 text-[10px] text-muted">
-                        <span className="flex items-center gap-0.5 text-amber-500 font-semibold">
-                          <Star className="h-2.5 w-2.5 fill-amber-500" />
-                          {pharm.rating}
-                        </span>
-                        <span>•</span>
-                        <span className="text-primary font-medium">{pharm.distanceKm} km</span>
+              {nearbyPharmacies.length === 0 ? (
+                <p className="py-2 text-xs text-muted">No matching pharmacies in this filter.</p>
+              ) : (
+                nearbyPharmacies.map((pharm) => (
+                  <div key={pharm.id} className="flex items-center justify-between gap-3 border-b border-line/30 pb-2.5 last:border-b-0 last:pb-0">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedFacility(pharm)}
+                      className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                    >
+                      <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-line/50">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={pharm.image} alt={pharm.name} className="h-full w-full object-cover" />
                       </div>
-                    </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-bold text-fg">{pharm.name}</p>
+                        <div className="mt-0.5 flex items-center gap-2 text-[10px] text-muted">
+                          <span className="flex items-center gap-0.5 font-semibold text-amber-500">
+                            <Star className="h-2.5 w-2.5 fill-amber-500" />
+                            {pharm.rating}
+                          </span>
+                          <span>•</span>
+                          <span className="font-medium text-primary">{pharm.distanceKm} km</span>
+                        </div>
+                      </div>
+                    </button>
+                    <button
+                      onClick={() => {
+                        setSelectedFacility(pharm);
+                        setDirectionsFacility(pharm);
+                      }}
+                      className="btn-ghost shrink-0 !rounded-lg !px-3 !py-1.5 !text-xs text-emerald-500 hover:bg-emerald-500/10"
+                    >
+                      Visit
+                    </button>
                   </div>
-
-                  <button
-                    onClick={() => {
-                      setSelectedFacility(pharm);
-                      setDirectionsFacility(pharm);
-                    }}
-                    className="btn-ghost !rounded-lg !px-3 !py-1.5 !text-xs shrink-0 text-emerald-500 hover:bg-emerald-500/10"
-                  >
-                    Visit
-                  </button>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         </aside>
       </section>
 
-      {/* =========================================================================
-          SECTION H: BOTTOM FEATURE STRIP (Matching Reference Image)
-          ========================================================================= */}
-      <section className="grid gap-4 md:grid-cols-12 items-stretch">
-        {/* 4 Feature Items */}
-        <div className="card !rounded-2xl p-4 md:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-4 items-center">
-          <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary">
-              <MapPin className="h-5 w-5" />
-            </span>
-            <div>
-              <p className="text-xs font-bold text-fg">Real-Time</p>
-              <p className="text-[11px] text-muted">Location Tracking</p>
+      {/* BOTTOM FEATURE STRIP */}
+      <section className="grid items-stretch gap-4 md:grid-cols-12">
+        <div className="card grid grid-cols-2 items-center gap-4 !rounded-2xl p-4 sm:grid-cols-4 md:col-span-8">
+          {FEATURES.map(({ icon: Icon, title, sub }) => (
+            <div key={title} className="flex items-center gap-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary">
+                <Icon className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="text-xs font-bold text-fg">{title}</p>
+                <p className="text-[11px] text-muted">{sub}</p>
+              </div>
             </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary">
-              <Building2 className="h-5 w-5" />
-            </span>
-            <div>
-              <p className="text-xs font-bold text-fg">Find Nearest</p>
-              <p className="text-[11px] text-muted">Hospitals & Doctors</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary">
-              <Navigation className="h-5 w-5" />
-            </span>
-            <div>
-              <p className="text-xs font-bold text-fg">Get Directions</p>
-              <p className="text-[11px] text-muted">Instantly</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary">
-              <ShieldCheck className="h-5 w-5" />
-            </span>
-            <div>
-              <p className="text-xs font-bold text-fg">Safe & Secure</p>
-              <p className="text-[11px] text-muted">Navigation</p>
-            </div>
-          </div>
+          ))}
         </div>
 
-        {/* Cyber Neon Healthcare Priority Banner */}
-        <div className="card cyber-priority-card !rounded-2xl p-4 md:col-span-4 bg-gradient-to-r from-[#031533] via-[#062452] to-[#041a3d] border border-sky-400/40 text-white flex items-center justify-between shadow-lg">
+        <div className="card flex items-center justify-between !rounded-2xl border border-sky-400/40 bg-gradient-to-r from-[#031533] via-[#062452] to-[#041a3d] p-4 text-white shadow-lg md:col-span-4">
           <div className="flex items-center gap-3">
             <span className="grid h-10 w-10 place-items-center rounded-full bg-sky-500/20 text-sky-400 ring-2 ring-sky-400/30">
               <Activity className="h-5 w-5 animate-pulse" />
@@ -1000,103 +901,95 @@ export default function LiveLocationDashboard() {
               <p className="text-[11px] text-sky-300/80">Find care. Get there. Feel better.</p>
             </div>
           </div>
-
-          {/* Glowing ECG heartbeat mini icon */}
-          <svg viewBox="0 0 60 20" className="h-6 w-14 text-sky-400 opacity-80" fill="none" stroke="currentColor" strokeWidth="2">
+          <svg viewBox="0 0 60 20" className="h-6 w-14 text-sky-400 opacity-80" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
             <path d="M0 10h18l3-6 4 12 4-9 3 3h28" />
           </svg>
         </div>
       </section>
 
-      {/* Safety Notice & Sample Data Disclaimer */}
+      {/* Safety Notice */}
       <div className="rounded-xl border border-line/30 bg-surface/30 px-4 py-3 text-center text-xs text-muted">
         <p>
           <span className="font-semibold text-fg">Sample Healthcare Directory:</span> Demonstrative medical facility listings. For acute life-threatening medical emergencies, dial your local emergency services (1122 / 911) directly.
         </p>
       </div>
 
-      {/* =========================================================================
-          DIRECTIONS MODAL (Step-by-step route and map launcher)
-          ========================================================================= */}
+      {/* DIRECTIONS MODAL */}
       {directionsFacility && (
-        <div className="fixed inset-0 z-[250] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeUp">
-          <div className="card !rounded-3xl p-6 max-w-lg w-full border border-line/60 bg-surface shadow-2xl space-y-4">
+        <div
+          className="animate-fadeUp fixed inset-0 z-[250] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Directions to ${directionsFacility.name}`}
+          onMouseDown={() => setDirectionsFacility(null)}
+        >
+          <div
+            onMouseDown={(e) => e.stopPropagation()}
+            className="card w-full max-w-lg space-y-4 !rounded-3xl border border-line/60 bg-surface p-6 shadow-2xl"
+          >
             <div className="flex items-start justify-between">
               <div>
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary uppercase tracking-wider">
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-primary">
                   <Navigation className="h-3.5 w-3.5" /> Route Navigation
                 </span>
-                <h3 className="font-display text-xl font-bold mt-1 text-fg">Directions to {directionsFacility.name}</h3>
+                <h3 className="mt-1 font-display text-xl font-bold text-fg">Directions to {directionsFacility.name}</h3>
                 <p className="text-xs text-muted">{directionsFacility.address}</p>
               </div>
               <button
                 onClick={() => setDirectionsFacility(null)}
-                className="grid h-8 w-8 place-items-center rounded-full bg-surface text-muted hover:text-fg border border-line/40"
+                aria-label="Close directions"
+                className="grid h-8 w-8 place-items-center rounded-full border border-line/40 bg-surface text-muted hover:text-fg"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            {/* Travel stats */}
             <div className="grid grid-cols-3 gap-2 rounded-2xl border border-line/50 bg-primary/5 p-3 text-center">
               <div>
-                <span className="block text-[10px] uppercase font-semibold text-muted">Total Distance</span>
-                <span className="font-bold text-sm text-primary">{directionsFacility.distanceKm} km</span>
+                <span className="block text-[10px] font-semibold uppercase text-muted">Total Distance</span>
+                <span className="text-sm font-bold text-primary">{directionsFacility.distanceKm} km</span>
               </div>
               <div>
-                <span className="block text-[10px] uppercase font-semibold text-muted flex items-center justify-center gap-1">
+                <span className="flex items-center justify-center gap-1 text-[10px] font-semibold uppercase text-muted">
                   <Car className="h-3 w-3" /> By Car
                 </span>
-                <span className="font-bold text-sm text-fg">~{Math.max(4, Math.round(directionsFacility.distanceKm * 2.8))} mins</span>
+                <span className="text-sm font-bold text-fg">~{Math.max(4, Math.round(directionsFacility.distanceKm * 2.8))} mins</span>
               </div>
               <div>
-                <span className="block text-[10px] uppercase font-semibold text-muted flex items-center justify-center gap-1">
+                <span className="flex items-center justify-center gap-1 text-[10px] font-semibold uppercase text-muted">
                   <Footprints className="h-3 w-3" /> Walking
                 </span>
-                <span className="font-bold text-sm text-fg">~{Math.round(directionsFacility.distanceKm * 13)} mins</span>
+                <span className="text-sm font-bold text-fg">~{Math.round(directionsFacility.distanceKm * 13)} mins</span>
               </div>
             </div>
 
-            {/* Step by step directions */}
-            <div className="space-y-2.5 max-h-48 overflow-y-auto pr-1 text-xs">
-              <div className="flex items-start gap-2.5">
-                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-primary/20 text-primary font-bold text-[10px]">1</span>
-                <div>
-                  <p className="font-semibold text-fg">Depart from your current location</p>
-                  <p className="text-muted text-[11px]">Head toward the nearest main arterial avenue.</p>
+            <div className="max-h-48 space-y-2.5 overflow-y-auto pr-1 text-xs">
+              {[
+                { title: "Depart from your current location", desc: "Head toward the nearest main arterial avenue." },
+                { title: "Continue along Medical Express Boulevard", desc: `Drive for ${Math.round(directionsFacility.distanceKm * 0.7 * 10) / 10} km following signs toward healthcare corridor.` },
+                { title: `Turn into ${directionsFacility.name} access ramp`, desc: "Clear signage for Emergency and Outpatient Parking is available on your right." },
+              ].map((s, idx) => (
+                <div key={s.title} className="flex items-start gap-2.5">
+                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-primary/20 text-[10px] font-bold text-primary">{idx + 1}</span>
+                  <div>
+                    <p className="font-semibold text-fg">{s.title}</p>
+                    <p className="text-[11px] text-muted">{s.desc}</p>
+                  </div>
                 </div>
-              </div>
-              <div className="flex items-start gap-2.5">
-                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-primary/20 text-primary font-bold text-[10px]">2</span>
-                <div>
-                  <p className="font-semibold text-fg">Continue along Medical Express Boulevard</p>
-                  <p className="text-muted text-[11px]">Drive for {Math.round(directionsFacility.distanceKm * 0.7 * 10) / 10} km following signs toward healthcare corridor.</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-2.5">
-                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-primary/20 text-primary font-bold text-[10px]">3</span>
-                <div>
-                  <p className="font-semibold text-fg">Turn into {directionsFacility.name} access ramp</p>
-                  <p className="text-muted text-[11px]">Clear signage for Emergency and Outpatient Parking is available on your right.</p>
-                </div>
-              </div>
+              ))}
             </div>
 
-            {/* Action buttons */}
             <div className="grid grid-cols-2 gap-3 pt-2">
               <a
-                href={`https://www.google.com/maps/dir/?api=1&destination=${directionsFacility.lat},${directionsFacility.lng}`}
+                href={directionsHref(directionsFacility)}
                 target="_blank"
                 rel="noreferrer"
-                className="btn-primary !rounded-xl text-xs inline-flex items-center justify-center gap-1.5"
+                className="btn-primary inline-flex items-center justify-center gap-1.5 !rounded-xl text-xs"
               >
                 <span>Google Maps</span>
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
-              <button
-                onClick={() => setDirectionsFacility(null)}
-                className="btn-ghost !rounded-xl text-xs"
-              >
+              <button onClick={() => setDirectionsFacility(null)} className="btn-ghost !rounded-xl text-xs">
                 Done
               </button>
             </div>

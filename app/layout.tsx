@@ -4,6 +4,7 @@ import "./globals.css";
 import AppProvider from "@/components/AppProvider";
 import SplashScreen from "@/components/splash/SplashScreen";
 import EmergencyButton from "@/components/emergency/EmergencyButton";
+import VoiceCareCompanion from "@/components/ai-assistant/VoiceCareCompanion";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const serif = Playfair_Display({ subsets: ["latin"], variable: "--font-serif", weight: ["500", "600", "700", "800"] });
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <SplashScreen />
           {children}
           <EmergencyButton />
+          <VoiceCareCompanion />
         </AppProvider>
       </body>
     </html>

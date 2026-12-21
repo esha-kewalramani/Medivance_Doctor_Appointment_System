@@ -26,7 +26,13 @@ export function suggestSpecialization(text: string, known?: Specialization[]): s
   return null;
 }
 
-export interface BotReply { text: string; links?: { label: string; href: string }[] }
+export interface BotReply {
+  text: string;
+  links?: { label: string; href: string }[];
+  intent?: string;
+  specialty?: string | null;
+  doctorId?: string;
+}
 
 export function assistantReply(input: string, doctors: Doctor[], specs: Specialization[], ctx?: AuraContext): BotReply {
   const t = input.trim();

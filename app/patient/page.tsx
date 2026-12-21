@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, Tooltip, XAxis, YAxis, Legend } from "recharts";
-import { Bot, CalendarCheck, CalendarClock, CalendarX2, CheckCircle2, Mail, Phone, Droplets, Pill, FileText, ShieldCheck, ShieldAlert, Sparkles, Printer } from "lucide-react";
+import { Bot, CalendarCheck, CalendarClock, CalendarX2, CheckCircle2, Mail, Phone, Droplets, Pill, FileText, ShieldCheck, ShieldAlert, Sparkles, Printer, Upload } from "lucide-react";
+import { toast } from "@/components/notifications/alerts";
 import StatCard from "@/components/dashboard/StatCard";
 import HealthSummary from "@/components/dashboard/HealthSummary";
 import Countdown from "@/components/appointments/Countdown";
@@ -21,7 +22,7 @@ import { useApp } from "@/hooks/useApp";
 import { addDays, fmtDate, fmtTime, parseISO, timeAgo, todayISO } from "@/lib/utilities";
 
 export default function PatientDashboard() {
-  const { data, session, user, doctorById, toggleAuraConsent } = useApp();
+  const { data, session, user, doctorById, toggleAuraConsent, addMedicalRecord, notify } = useApp();
   const c = useChartColors();
   const me = data.patients.find((p) => p.id === session?.userId);
   const mine = useMemo(() => data.appointments.filter((a) => a.patientId === session?.userId), [data.appointments, session]);
@@ -45,6 +46,38 @@ export default function PatientDashboard() {
     [data.medicalRecords, session, myAppointmentIds]
   );
   const [selectedRx, setSelectedRx] = useState<Prescription | null>(null);
+
+  const handleReportUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !session?.userId) return;
+    if (file.size > 2 * 1024 * 1024) {
+      toast("error", "File too large", "Please upload a PDF or image under 2 MB.");
+      return;
+    }
+    const latestAppt = [...mine].sort((a, b) => (a.date + a.time < b.date + b.time ? 1 : -1))[0];
+    const targetDoc = (latestAppt ? doctorById(latestAppt.doctorId) : undefined) ?? data.doctors[0];
+    const sizeKb = Math.max(1, Math.round(file.size / 1024));
+    const res = addMedicalRecord({
+      patientId: session.userId,
+      doctorId: targetDoc?.id ?? "d1",
+      doctorName: targetDoc?.name ?? "Attending Physician",
+      appointmentId: latestAppt?.id,
+      date: todayISO(),
+      symptoms: "Uploaded report for review",
+      diagnosis: `Uploaded Lab Report: ${file.name}`,
+      clinicalNotes: `Patient uploaded ${file.name} (${sizeKb} KB, ${file.type || "document"}) for doctor review.`,
+    });
+    if (res.ok && targetDoc) {
+      notify({
+        role: "doctor",
+        userId: targetDoc.id,
+        title: "New Patient Report for Review",
+        body: `${user?.name || "A patient"} uploaded "${file.name}" (${sizeKb} KB). Please review in Consultation Records.`,
+      });
+      toast("success", "Report Uploaded & Doctor Notified", `${targetDoc.name} was notified to review ${file.name}.`);
+    }
+  };
 
   const today = todayISO();
   const upcoming = mine.filter((a) => ["pending", "approved"].includes(a.status) && a.date >= today).sort((a, b) => (a.date + a.time > b.date + b.time ? 1 : -1));
@@ -220,11 +253,23 @@ export default function PatientDashboard() {
 
         {/* Clinical Records */}
         <section className="card p-5">
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-lg font-semibold flex items-center gap-2">
               <FileText className="h-4 w-4 text-primary" /> Consultation Records ({myRecords.length})
             </h2>
-            <Link href="/patient/assistant" className="text-xs text-primary hover:underline">Explain reports</Link>
+            <div className="flex items-center gap-3">
+              <label className="cursor-pointer inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary/20 transition">
+                <Upload className="h-3.5 w-3.5" />
+                <span>Upload Report</span>
+                <input
+                  type="file"
+                  accept=".pdf,.png,.jpg,.jpeg,.webp"
+                  className="sr-only"
+                  onChange={handleReportUpload}
+                />
+              </label>
+              <Link href="/patient/assistant" className="text-xs text-primary hover:underline">Explain reports</Link>
+            </div>
           </div>
           {myRecords.length === 0 ? (
             <p className="text-sm text-muted py-4 text-center">No consultation records on file yet.</p>

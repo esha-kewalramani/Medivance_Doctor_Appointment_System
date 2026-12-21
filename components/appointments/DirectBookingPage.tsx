@@ -12,6 +12,7 @@ import {
   FileText,
   Info,
   Lock,
+  MessageCircle,
   Receipt,
   Search,
   ShieldCheck,
@@ -27,6 +28,7 @@ import { useQueryParam } from "@/hooks/useQueryParam";
 import { addDays, fmtDate, fmtTime, money, todayISO, weekdayOf } from "@/lib/utilities";
 import { toast } from "@/components/notifications/alerts";
 import ReceiptModal from "@/components/appointments/ReceiptModal";
+import { buildWhatsAppMessage, getWhatsAppDirectUrl } from "@/lib/whatsapp/whatsapp";
 import { Appointment, Doctor, Payment } from "@/types";
 
 const REASONS_LIST = [
@@ -502,10 +504,28 @@ export default function DirectBookingPage() {
               </div>
             )}
 
-            <div className="mt-8 grid gap-3 sm:grid-cols-3">
+            <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <button className="btn-primary !rounded-xl" onClick={() => setShowReceipt(true)}>
                 <Receipt className="h-4 w-4" /> Download Receipt
               </button>
+              <a
+                href={getWhatsAppDirectUrl(
+                  clientPhone || "03001234567",
+                  buildWhatsAppMessage({
+                    to: clientPhone || "03001234567",
+                    patientName: clientName,
+                    doctorName: `${selectedDoctor.name} (${selectedDoctor.specialization})`,
+                    appointmentDate: fmtDate(ap.date),
+                    appointmentTime: fmtTime(ap.time),
+                    type: "CONFIRMATION",
+                  }) + `\nReference: ${ap.ref}`
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-ghost !rounded-xl !border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:!bg-emerald-500/10"
+              >
+                <MessageCircle className="h-4 w-4" /> WhatsApp Confirmation
+              </a>
               {session ? (
                 <Link href="/patient/appointments" className="btn-ghost !rounded-xl">My Appointments</Link>
               ) : (

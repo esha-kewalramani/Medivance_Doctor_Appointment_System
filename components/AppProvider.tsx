@@ -25,6 +25,11 @@ export interface DoctorApplication { name: string; email: string; password: stri
 /** Admin "Add New Doctor" form: the doctor is created already approved, by a server-side Edge Function. */
 export interface AdminDoctorInput { name: string; email: string; password: string; phone: string; specialization: string; qualification: string; experience: number; fee: number; languages: string[]; bio: string; slotMinutes: number; availability: { day: Weekday; start: string; end: string }[] }
 
+const phoneKey = (p: string) => {
+  const digits = (p || "").replace(/\D/g, "");
+  return digits.length >= 10 ? digits.slice(-10) : digits;
+};
+
 const cleanDbMessage = (m: string) => m.replace(/^SLOT_TAKEN:\s*/, "");
 
 const OCCUPYING: AppointmentStatus[] = ["pending", "approved", "completed"];
@@ -231,9 +236,22 @@ export default function AppProvider({ children }: { children: ReactNode }) {
           }
           const d = await loadAll(sb, s?.role, DEFAULT_SETTINGS);
           if (d && d.doctors && d.doctors.length > 0) {
-            dataRef.current = d;
-            setData(d);
-            writeJSON(KEYS.data, d);
+            const prev = dataRef.current;
+            const seed = createSeed();
+            const docIds = new Set(d.doctors.map((x) => x.id));
+            const mergedDoctors = [...d.doctors];
+            for (const sd of seed.doctors) {
+              if (!docIds.has(sd.id)) mergedDoctors.push(sd);
+            }
+            const merged: DataState = {
+              ...d,
+              doctors: mergedDoctors,
+              prescriptions: d.prescriptions?.length ? d.prescriptions : (prev.prescriptions || []),
+              medicalRecords: d.medicalRecords?.length ? d.medicalRecords : (prev.medicalRecords || []),
+            };
+            dataRef.current = merged;
+            setData(merged);
+            writeJSON(KEYS.data, merged);
           }
         } catch {
           // offline/unreachable: retain LocalStorage data
@@ -460,6 +478,10 @@ export default function AppProvider({ children }: { children: ReactNode }) {
       const email = p.email.trim().toLowerCase();
       if (dataRef.current.patients.some((x) => x.email.toLowerCase() === email)) {
         return { ok: false, error: "An account with this email already exists." };
+      }
+      const pKey = phoneKey(p.phone);
+      if (pKey.length >= 10 && dataRef.current.patients.some((x) => !x.isGuest && phoneKey(x.phone) === pKey)) {
+        return { ok: false, error: "An account with this phone number already exists." };
       }
 
       // Try Supabase if available
@@ -765,7 +787,13 @@ export default function AppProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    let pat = d.patients.find((x) => x.email.toLowerCase() === emailLower);
+    // Smart patient lookup: match existing record by email OR normalized phone (last 10 digits)
+    const guestPhoneKey = phoneKey(guestDetails.phone);
+    let pat = d.patients.find(
+      (x) =>
+        x.email.toLowerCase() === emailLower ||
+        (guestPhoneKey.length >= 10 && phoneKey(x.phone) === guestPhoneKey)
+    );
     let isNewPatient = false;
     if (!pat) {
       isNewPatient = true;

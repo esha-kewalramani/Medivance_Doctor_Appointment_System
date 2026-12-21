@@ -26,7 +26,7 @@ import { announcePatientCall, stopAnnouncement } from "@/lib/audioAlert";
 import { sendQueueSummonAlert } from "@/lib/notificationService";
 
 export default function DoctorQueueController() {
-  const { session, setStatus, doctorById } = useApp();
+  const { data, session, setStatus, doctorById } = useApp();
   const {
     tokens,
     callNextPatient,
@@ -570,6 +570,53 @@ export default function DoctorQueueController() {
               </span>
             </div>
           )}
+
+          {/* STEP 6: DOCTOR ALERT — AUTOMATIC PATIENT HISTORY, ALLERGIES & LATEST VITALS */}
+          {(() => {
+            const pat = data.patients.find((p) => p.id === activeToken.patientId);
+            const patRecords = (data.medicalRecords || []).filter((r) => r.patientId === activeToken.patientId);
+            const patRx = (data.prescriptions || []).filter((p) => p.patientId === activeToken.patientId);
+            const latestVitals = patRecords.find((r) => r.vitals)?.vitals;
+            const pastVisits = data.appointments.filter((a) => a.patientId === activeToken.patientId && a.status === "completed").length;
+            const allergyText = activeToken.triageBrief?.allergies
+              || data.appointments.find((a) => a.patientId === activeToken.patientId && a.triageBrief?.allergies)?.triageBrief?.allergies
+              || "";
+            const hasRealAllergy = Boolean(allergyText && !/^(nkda|none|no known)/i.test(allergyText.trim()));
+            if (!pat && !patRecords.length && !patRx.length && !allergyText) return null;
+            return (
+              <div className={`mt-3 rounded-xl border px-3 py-2.5 text-xs ${hasRealAllergy ? "border-rose-500/50 bg-rose-500/10" : "border-primary/25 bg-white/70 dark:bg-[#040f21]/60"}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-slate-800 dark:text-slate-100">
+                    Patient Snapshot &amp; Vitals
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {pat?.bloodGroup && <span className="badge border-line/50 text-[10px]">Blood: {pat.bloodGroup}</span>}
+                    <span className="badge border-line/50 text-[10px]">{pastVisits} past visit{pastVisits === 1 ? "" : "s"}</span>
+                    <span className="badge border-line/50 text-[10px]">{patRx.length} Rx</span>
+                    <span className="badge border-line/50 text-[10px]">{patRecords.length} record{patRecords.length === 1 ? "" : "s"}</span>
+                  </div>
+                </div>
+                {hasRealAllergy && (
+                  <p className="mt-1.5 font-semibold text-rose-700 dark:text-rose-300">
+                    Allergy Alert: {allergyText}
+                  </p>
+                )}
+                {latestVitals && (
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {latestVitals.bloodPressure && <span className="badge border-primary/30 bg-primary/10 text-[10px]">BP: {latestVitals.bloodPressure}</span>}
+                    {latestVitals.heartRate && <span className="badge border-primary/30 bg-primary/10 text-[10px]">HR: {latestVitals.heartRate}</span>}
+                    {latestVitals.temperature && <span className="badge border-primary/30 bg-primary/10 text-[10px]">Temp: {latestVitals.temperature}</span>}
+                    {latestVitals.weight && <span className="badge border-primary/30 bg-primary/10 text-[10px]">Weight: {latestVitals.weight}</span>}
+                  </div>
+                )}
+                {patRecords[0]?.diagnosis && (
+                  <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300">
+                    Latest Diagnosis: <strong>{patRecords[0].diagnosis}</strong>
+                  </p>
+                )}
+              </div>
+            );
+          })()}
 
           {/* AURA AI PRE-CONSULTATION SOAP NOTE */}
           {activeToken.triageBrief && (

@@ -308,6 +308,7 @@ export default function DoctorAppointmentsPage() {
       {/* Write Prescription Modal */}
       {writingRxAppt && (
         <DoctorPrescriptionModal
+          appointmentId={writingRxAppt.id}
           patientId={writingRxAppt.patientId}
           patientName={writingRxAppt.guestDetails?.name || patientById(writingRxAppt.patientId)?.name || "Patient"}
           doctorId={writingRxAppt.doctorId}

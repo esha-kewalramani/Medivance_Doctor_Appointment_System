@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowRight, CalendarDays } from "lucide-react";
 import Modal from "@/components/ui/Modal";
-import { PatientJourney, SectionHead, WorldClassFacilities } from "@/components/home/Experience";
+import { SectionHead } from "@/components/home/Experience";
 import { FACILITIES, Facility } from "@/lib/facilities";
 
 export default function InsidePage() {
@@ -39,9 +39,6 @@ export default function InsidePage() {
         </div>
         <p className="mt-6 text-center text-xs text-muted">Official facility photography & architectural visual references for MEDIVANCE medical center.</p>
       </section>
-
-      <WorldClassFacilities />
-      <PatientJourney />
 
       <Modal open={!!open} onClose={() => setOpen(null)} title={open?.title ?? ""} wide>
         {open && (

@@ -36,14 +36,14 @@ export default function PublicNavbar() {
           <Logo stacked size={32} />
         </div>
 
-        <nav className="hidden items-center gap-0.5 xl:gap-1 lg:flex" aria-label="Main">
+        <nav className="hidden items-center gap-0 xl:gap-0.5 lg:flex" aria-label="Main">
           {links.map((l) => {
             const on = l.match(path);
             return (
               <Link
                 key={l.label}
                 href={l.href}
-                className={`nav-link text-xs xl:text-sm px-2 py-1.5 xl:px-2.5 xl:py-1.5 ${on ? "active" : ""}`}
+                className={`nav-link text-xs xl:text-sm !px-1.5 !py-1.5 xl:!px-2 xl:!py-1.5 !gap-1 ${on ? "active" : ""}`}
                 aria-current={on ? "page" : undefined}
               >
                 <l.icon className="h-3.5 w-3.5 xl:h-4 xl:w-4 shrink-0" />

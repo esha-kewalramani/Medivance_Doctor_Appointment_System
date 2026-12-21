@@ -6,6 +6,7 @@ import StatCard from "@/components/dashboard/StatCard";
 import ChartCard from "@/components/charts/ChartCard";
 import { useChartColors } from "@/components/charts/useChartColors";
 import AdminQueueMonitor from "@/components/queue/AdminQueueMonitor";
+import LabPharmacyPanel from "@/components/admin/LabPharmacyPanel";
 import { useApp } from "@/hooks/useApp";
 import { countBy } from "@/hooks/useStats";
 import { WEEKDAYS } from "@/types";
@@ -78,6 +79,7 @@ export default function AdminDashboard() {
           <BarChart data={charts.monthly}>{axis}<XAxis dataKey="name" stroke={c.axis} tickLine={false} /><YAxis stroke={c.axis} tickLine={false} width={34} /><Tooltip contentStyle={tt} cursor={{ fill: "rgba(120,120,255,.08)" }} /><Bar dataKey="appointments" fill={c.series[1]} radius={[8, 8, 0, 0]} /></BarChart>
         </ChartCard>
       </div>
+      <LabPharmacyPanel />
     </div>
   );
 }

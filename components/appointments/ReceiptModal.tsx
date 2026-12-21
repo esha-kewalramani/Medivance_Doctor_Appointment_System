@@ -4,6 +4,7 @@ import Modal from "@/components/ui/Modal";
 import { useApp } from "@/hooks/useApp";
 import { Appointment, Doctor } from "@/types";
 import { fmtDate, fmtTime, money } from "@/lib/utilities";
+import { getExtraChargesForAppointment } from "@/lib/clinicOps";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
 
@@ -38,6 +39,12 @@ export default function ReceiptModal({ a, doctor, open, onClose }: { a: Appointm
   const hist = data.reschedules.filter((x) => x.appointmentId === a.id); // newest first
   const original = hist[hist.length - 1];
   const paidOn = pay ? new Date(pay.paidAt).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+  const consultationFee = pay ? pay.amount : (doctor?.fee ?? 0);
+  const extras = getExtraChargesForAppointment(a.id, a.patientId);
+  const labTotal = extras.labItems.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
+  const pharmacyTotal = extras.pharmacyItems.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
+  const grandTotal = consultationFee + labTotal + pharmacyTotal;
+  const amountDue = Math.max(0, grandTotal - (pay ? pay.amount : 0));
   const rows: [string, string][] = [
     ["Receipt / Ref no.", a.ref],
     ["Patient", (a.guestDetails?.name || p?.name) ?? "-"],
@@ -47,7 +54,20 @@ export default function ReceiptModal({ a, doctor, open, onClose }: { a: Appointm
     ["Date", fmtDate(a.date)],
     ["Time", fmtTime(a.time)],
     ["Reason for visit", a.reason],
-    ["Consultation fee", pay ? money(pay.amount) : doctor ? money(doctor.fee) : "-"],
+    ["Consultation fee", consultationFee ? money(consultationFee) : "-"],
+    ...(extras.labItems.length
+      ? ([["Lab tests", `${extras.labItems.map((i) => i.name).join(", ")} (${money(labTotal)})`]] as [string, string][])
+      : []),
+    ...(extras.pharmacyItems.length
+      ? ([["Pharmacy medicines", `${extras.pharmacyItems.map((i) => i.name).join(", ")} (${money(pharmacyTotal)})`]] as [string, string][])
+      : []),
+    ...((labTotal > 0 || pharmacyTotal > 0)
+      ? ([
+          ["Grand total", money(grandTotal)],
+          ["Paid online", pay ? money(pay.amount) : money(0)],
+          ["Balance due at clinic", money(amountDue)],
+        ] as [string, string][])
+      : []),
     ["Booked on", fmtDate(a.createdAt.slice(0, 10))],
     ...(pay
       ? ([["Payment status", "PAID"], ["Transaction ID", pay.transactionId], ["Payment date", paidOn], ["Payment method", pay.method]] as [string, string][])

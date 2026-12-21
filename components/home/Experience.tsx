@@ -48,13 +48,18 @@ export function AmbianceGallery() {
     <section className="container-x py-10">
       <SectionHead title="Hospital Ambiance Gallery" sub="Explore our state-of-the-art facilities designed for your well-being." />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        {FACILITIES.map((f) => (
+        {FACILITIES.slice(0, 5).map((f) => (
           <Link key={f.id} href={`/inside#${f.id}`} className="card-hover group relative block aspect-[2.2/1] overflow-hidden rounded-xl border border-line/50">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={f.img} alt={f.title} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
             <span className="absolute inset-x-0 bottom-0 flex items-center gap-1.5 bg-gradient-to-t from-black/75 to-transparent px-2.5 pb-1.5 pt-6 text-[11px] font-semibold text-white"><f.icon className="h-3.5 w-3.5 shrink-0" />{f.short}</span>
           </Link>
         ))}
+      </div>
+      <div className="mt-4 text-center">
+        <Link href="/inside" className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
+          View all {FACILITIES.length} hospital photos <ArrowRight className="h-4 w-4" />
+        </Link>
       </div>
     </section>
   );

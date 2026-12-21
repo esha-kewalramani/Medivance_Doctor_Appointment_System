@@ -295,6 +295,48 @@ export function useLiveQueue() {
     });
   }, [saveTokens]);
 
+  // Reception Action: Mark arrival & issue next sequential queue token (if none exists yet)
+  const checkInByAppointment = useCallback((appointmentId: string): QueueToken | null => {
+    const appt = data.appointments.find((a) => a.id === appointmentId);
+    if (!appt) return null;
+    const doc = data.doctors.find((d) => d.id === appt.doctorId);
+    const pat = data.patients.find((p) => p.id === appt.patientId);
+
+    const existing = tokens.find((t) => t.appointmentId === appointmentId);
+    const sameDayDoc = tokens.filter((t) => t.doctorId === appt.doctorId && t.date === appt.date);
+    const issued: QueueToken = existing
+      ? { ...existing, arrivedStatus: "in_lobby", arrivedAt: existing.arrivedAt || new Date().toISOString() }
+      : {
+          id: `tk-${appointmentId}`,
+          tokenNumber: sameDayDoc.reduce((mx, t) => Math.max(mx, t.tokenNumber || 0), 0) + 1,
+          appointmentId: appt.id,
+          patientId: appt.patientId,
+          patientName: appt.guestDetails?.name || pat?.name || "Walk-in Patient",
+          doctorId: appt.doctorId,
+          doctorName: doc?.name || "Attending Doctor",
+          specialization: doc?.specialization || "General Medicine",
+          room: doc ? `Room ${101 + (data.doctors.findIndex((d) => d.id === doc.id) % 10)}` : "OPD Room 101",
+          date: appt.date,
+          time: appt.time,
+          status: "waiting",
+          arrivedStatus: "in_lobby",
+          arrivedAt: new Date().toISOString(),
+          estimatedWaitMinutes: Math.max(5, sameDayDoc.filter((t) => t.status === "waiting").length * 10),
+        };
+
+    const updated = existing
+      ? tokens.map((t) => (t.id === existing.id ? issued : t))
+      : [...tokens, issued];
+    setTokens(updated);
+    saveTokens(updated);
+    if (typeof window !== "undefined" && "BroadcastChannel" in window) {
+      const bc = new BroadcastChannel("medivance_live_queue");
+      bc.postMessage({ type: "QUEUE_UPDATE", tokens: updated });
+      bc.close();
+    }
+    return issued;
+  }, [data.appointments, data.doctors, data.patients, tokens, saveTokens]);
+
   // Patient helper: find current user's active token from real appointment
   const myToken = useMemo(() => {
     const pid = session?.userId || "p1";
@@ -319,5 +361,6 @@ export function useLiveQueue() {
     undoComplete,
     submitTriageBrief,
     checkInAtHospital,
+    checkInByAppointment,
   };
 }
