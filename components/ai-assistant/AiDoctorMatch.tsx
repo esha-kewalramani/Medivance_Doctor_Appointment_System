@@ -19,23 +19,20 @@ export default function AiDoctorMatch({ onPick, embedded = false }: { onPick: (s
   };
 
   return (
-    <div className={embedded ? "" : "card p-4 sm:p-5"}>
-      <form onSubmit={run} className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-accent/20 text-accent"><Sparkles className="h-4 w-4" /></span>
-          <div className="leading-tight">
-            <h3 className="font-display text-sm font-semibold">AI Doctor Match</h3>
-            <p className="text-[11px] text-muted">Describe your symptoms</p>
-          </div>
+    <div className={embedded ? "" : "card p-3 sm:p-4"}>
+      <form onSubmit={run} className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className="grid h-7 w-7 place-items-center rounded-lg bg-accent/20 text-accent"><Sparkles className="h-3.5 w-3.5" /></span>
+          <span className="font-display text-sm font-semibold whitespace-nowrap">AI Match</span>
         </div>
-        <input className="input flex-1" value={text} onChange={(e) => setText(e.target.value)} placeholder='e.g. "knee pain when walking" or "itchy skin rash"' aria-label="Describe your need" />
-        <button className="btn-primary shrink-0" disabled={busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Suggest</button>
+        <input className="input !py-1.5 text-sm flex-1" value={text} onChange={(e) => setText(e.target.value)} placeholder='Describe symptoms (e.g. "knee pain", "skin rash")' aria-label="Describe your need" />
+        <button className="btn-primary btn-sm shrink-0 !py-1.5" disabled={busy}>{busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />} Suggest</button>
       </form>
       {result && (
-        <div className="mt-2.5 animate-pop rounded-xl border border-line/50 bg-primary/5 p-2.5 text-sm">
+        <div className="mt-2 animate-pop rounded-lg border border-line/50 bg-primary/5 px-3 py-1.5 text-xs">
           {result.spec ? (
-            <p>Suggested specialization: <button onClick={() => onPick(result.spec!)} className="badge cursor-pointer border-primary/40 bg-primary/15 text-primary hover:bg-primary hover:text-primary-fg">{result.spec} - show doctors</button></p>
-          ) : <p>I could not match that to a specialization. Try different words or browse all doctors.</p>}
+            <p>Suggested: <button onClick={() => onPick(result.spec!)} className="badge cursor-pointer border-primary/40 bg-primary/15 text-primary hover:bg-primary hover:text-primary-fg">{result.spec} — show doctors</button></p>
+          ) : <p>No exact match — try different words or browse all doctors.</p>}
         </div>
       )}
     </div>
