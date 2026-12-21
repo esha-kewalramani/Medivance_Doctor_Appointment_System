@@ -1,4 +1,4 @@
-import { AmbianceGallery, Departments, HomeHero, PatientJourney, WorldClassFacilities } from "@/components/home/Experience";
+import { AmbianceGallery, HomeHero, PatientJourney, WorldClassFacilities } from "@/components/home/Experience";
 import Stats from "@/components/home/Stats";
 import Specializations from "@/components/home/Specializations";
 import FeaturedDoctors from "@/components/home/FeaturedDoctors";
@@ -12,11 +12,10 @@ export default function HomePage() {
     <>
       <HomeHero />
       <AmbianceGallery />
-      <Departments />
+      <Specializations />
       <WorldClassFacilities />
       <PatientJourney />
       <Stats />
-      <Specializations />
       <FeaturedDoctors />
       <HowItWorks />
       <WhyChoose />
