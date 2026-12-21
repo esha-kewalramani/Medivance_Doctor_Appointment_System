@@ -160,6 +160,11 @@ export default function AppProvider({ children }: { children: ReactNode }) {
       if (!saved.specializations?.length) saved.specializations = seed.specializations;
       if (!saved.patients?.length) saved.patients = seed.patients;
 
+      const seedById = new Map(seed.doctors.map((sd) => [sd.id, sd]));
+      saved.doctors = saved.doctors.map((doc) => {
+        const sd = seedById.get(doc.id);
+        return sd ? { ...doc, fee: sd.fee } : doc;
+      });
       const existingDocIds = new Set(saved.doctors.map((d) => d.id));
       for (const sd of seed.doctors) {
         if (!existingDocIds.has(sd.id)) saved.doctors.push(sd);
@@ -238,8 +243,12 @@ export default function AppProvider({ children }: { children: ReactNode }) {
           if (d && d.doctors && d.doctors.length > 0) {
             const prev = dataRef.current;
             const seed = createSeed();
+            const seedById = new Map(seed.doctors.map((sd) => [sd.id, sd]));
             const docIds = new Set(d.doctors.map((x) => x.id));
-            const mergedDoctors = [...d.doctors];
+            const mergedDoctors = d.doctors.map((doc) => {
+              const sd = seedById.get(doc.id);
+              return sd ? { ...doc, fee: sd.fee } : doc;
+            });
             for (const sd of seed.doctors) {
               if (!docIds.has(sd.id)) mergedDoctors.push(sd);
             }
