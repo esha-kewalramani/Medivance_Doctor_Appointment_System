@@ -83,34 +83,36 @@ export default function DoctorsExplorer({ profileBase = "/doctors" }: { profileB
 
   return (
     <div className="space-y-5">
-      <AiDoctorMatch onPick={(s) => setSpec(s)} />
-      <div className="card p-4">
-        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-5">
-          <SearchBox value={q} onChange={setQ} onPickSpec={setSpec} doctors={data.doctors} specializations={data.specializations} />
-          <select className="input" value={spec} onChange={(e) => setSpec(e.target.value)} aria-label="Specialization">
-            <option value="all">All specializations</option>
-            {data.specializations.map((s) => <option key={s.id}>{s.name}</option>)}
-          </select>
-          <select className="input" value={exp} onChange={(e) => setExp(e.target.value)} aria-label="Experience">
-            <option value="0">Any experience</option><option value="5">5+ years</option><option value="10">10+ years</option><option value="15">15+ years</option>
-          </select>
-          <select className="input" value={avail} onChange={(e) => setAvail(e.target.value)} aria-label="Availability">
-            <option value="any">Any availability</option><option value="today">Available today</option><option value="weekend">Weekend clinic</option><option value="none">Accepting appointments</option>
-          </select>
-        </div>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-muted">{list.length} doctor{list.length === 1 ? "" : "s"} found</span>
-            <button onClick={() => setTop((v) => !v)} aria-pressed={top} className={`btn-sm inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold ${top ? "border-warn/50 bg-warn/15 text-warn" : "border-line/60 text-muted hover:border-primary"}`}><Star className={`h-3.5 w-3.5 ${top ? "fill-current" : ""}`} /> Top rated 4.5+</button>
-            <button onClick={() => setSavedOnly((v) => !v)} aria-pressed={savedOnly} className={`btn-sm inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold ${savedOnly ? "border-bad/50 bg-bad/15 text-bad" : "border-line/60 text-muted hover:border-primary"}`}><Heart className={`h-3.5 w-3.5 ${savedOnly ? "fill-current" : ""}`} /> Saved</button>
+      <div className="card space-y-3 p-4 sm:p-5">
+        <AiDoctorMatch embedded onPick={(s) => setSpec(s)} />
+        <div className="border-t border-line/35 pt-3">
+          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+            <SearchBox value={q} onChange={setQ} onPickSpec={setSpec} doctors={data.doctors} specializations={data.specializations} />
+            <select className="input" value={spec} onChange={(e) => setSpec(e.target.value)} aria-label="Specialization">
+              <option value="all">All specializations</option>
+              {data.specializations.map((s) => <option key={s.id}>{s.name}</option>)}
+            </select>
+            <select className="input" value={exp} onChange={(e) => setExp(e.target.value)} aria-label="Experience">
+              <option value="0">Any experience</option><option value="5">5+ years</option><option value="10">10+ years</option><option value="15">15+ years</option>
+            </select>
+            <select className="input" value={avail} onChange={(e) => setAvail(e.target.value)} aria-label="Availability">
+              <option value="any">Any availability</option><option value="today">Available today</option><option value="weekend">Weekend clinic</option><option value="none">Accepting appointments</option>
+            </select>
           </div>
-          <div className="flex items-center gap-2">
-            {dirty && <button onClick={reset} className="btn-ghost btn-sm"><X className="h-4 w-4" /> Clear filters</button>}
-            <label className="flex items-center gap-2 text-muted"><SlidersHorizontal className="h-4 w-4" />
-              <select className="input !w-auto !py-1.5" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
-                <option value="rating">Top rated</option><option value="experience">Most experienced</option><option value="fee-low">Fee: low to high</option><option value="fee-high">Fee: high to low</option><option value="name">Name A-Z</option>
-              </select>
-            </label>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-muted">{list.length} doctor{list.length === 1 ? "" : "s"} found</span>
+              <button onClick={() => setTop((v) => !v)} aria-pressed={top} className={`btn-sm inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold ${top ? "border-warn/50 bg-warn/15 text-warn" : "border-line/60 text-muted hover:border-primary"}`}><Star className={`h-3.5 w-3.5 ${top ? "fill-current" : ""}`} /> Top rated 4.5+</button>
+              <button onClick={() => setSavedOnly((v) => !v)} aria-pressed={savedOnly} className={`btn-sm inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold ${savedOnly ? "border-bad/50 bg-bad/15 text-bad" : "border-line/60 text-muted hover:border-primary"}`}><Heart className={`h-3.5 w-3.5 ${savedOnly ? "fill-current" : ""}`} /> Saved</button>
+            </div>
+            <div className="flex items-center gap-2">
+              {dirty && <button onClick={reset} className="btn-ghost btn-sm"><X className="h-4 w-4" /> Clear filters</button>}
+              <label className="flex items-center gap-2 text-muted"><SlidersHorizontal className="h-4 w-4" />
+                <select className="input !w-auto !py-1.5" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
+                  <option value="rating">Top rated</option><option value="experience">Most experienced</option><option value="fee-low">Fee: low to high</option><option value="fee-high">Fee: high to low</option><option value="name">Name A-Z</option>
+                </select>
+              </label>
+            </div>
           </div>
         </div>
       </div>
