@@ -53,10 +53,10 @@ export default function SearchBox({ value, onChange, onPickSpec, doctors, specia
   };
 
   return (
-    <div className="relative lg:col-span-2" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false); }}>
+    <div className="relative" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false); }}>
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
       <input
-        className="input pl-9" placeholder="Search by doctor name or specialty (try “heart”)" value={value} autoComplete="off"
+        className="input !py-1.5 pl-9 text-sm" placeholder="Search doctor or specialty" value={value} autoComplete="off"
         onChange={(e) => { onChange(e.target.value); setOpen(true); setActive(-1); }} onFocus={() => setOpen(true)} onKeyDown={onKey}
         aria-label="Search doctors" role="combobox" aria-expanded={show} aria-controls={`${id}-list`} aria-autocomplete="list" aria-activedescendant={active >= 0 ? `${id}-${active}` : undefined}
       />
