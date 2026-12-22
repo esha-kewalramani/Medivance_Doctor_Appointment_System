@@ -86,7 +86,7 @@ export default function DoctorsExplorer({ profileBase = "/doctors" }: { profileB
       <div className="card space-y-2.5 p-3 sm:p-4">
         <AiDoctorMatch embedded onPick={(s) => setSpec(s)} />
         <div className="border-t border-line/30 pt-2.5">
-          <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-5">
+          <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-4">
             <SearchBox value={q} onChange={setQ} onPickSpec={setSpec} doctors={data.doctors} specializations={data.specializations} />
             <select className="input !py-1.5 text-sm" value={spec} onChange={(e) => setSpec(e.target.value)} aria-label="Specialization">
               <option value="all">All specializations</option>
@@ -98,17 +98,20 @@ export default function DoctorsExplorer({ profileBase = "/doctors" }: { profileB
             <select className="input !py-1.5 text-sm" value={avail} onChange={(e) => setAvail(e.target.value)} aria-label="Availability">
               <option value="any">Any availability</option><option value="today">Available today</option><option value="weekend">Weekend clinic</option><option value="none">Accepting appointments</option>
             </select>
-            <select className="input !py-1.5 text-sm" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
-              <option value="rating">Sort: Top rated</option><option value="experience">Sort: Most experienced</option><option value="fee-low">Sort: Fee low–high</option><option value="fee-high">Sort: Fee high–low</option><option value="name">Sort: Name A–Z</option>
-            </select>
           </div>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium text-muted">{list.length} doctor{list.length === 1 ? "" : "s"} found</span>
               <button onClick={() => setTop((v) => !v)} aria-pressed={top} className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold transition ${top ? "border-warn/50 bg-warn/15 text-warn" : "border-line/60 text-muted hover:border-primary"}`}><Star className={`h-3 w-3 ${top ? "fill-current" : ""}`} /> Top rated 4.5+</button>
               <button onClick={() => setSavedOnly((v) => !v)} aria-pressed={savedOnly} className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold transition ${savedOnly ? "border-bad/50 bg-bad/15 text-bad" : "border-line/60 text-muted hover:border-primary"}`}><Heart className={`h-3 w-3 ${savedOnly ? "fill-current" : ""}`} /> Saved</button>
+              {dirty && <button onClick={reset} className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"><X className="h-3.5 w-3.5" /> Clear</button>}
             </div>
-            {dirty && <button onClick={reset} className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"><X className="h-3.5 w-3.5" /> Clear filters</button>}
+            <label className="flex items-center gap-1.5 text-muted">
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <select className="input !w-auto !py-1 text-xs" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
+                <option value="rating">Top rated</option><option value="experience">Most experienced</option><option value="fee-low">Fee: low–high</option><option value="fee-high">Fee: high–low</option><option value="name">Name A–Z</option>
+              </select>
+            </label>
           </div>
         </div>
       </div>
