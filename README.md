@@ -212,9 +212,9 @@ GEMINI_API_KEY=your_gemini_key
 
 | Role | Email | Password |
 | :--- | :--- | :--- |
-| **Patient** | `patient@medivance.pk` | `Patient@123` |
-| **Doctor** | `doctor@medivance.pk` | `Doctor@123` |
-| **Admin** | `admin@medivance.pk` | `Admin@123` |
+| **Patient** | `patient@medivance.pk` | `P*********3` |
+| **Doctor** | `doctor@medivance.pk` | `D********3` |
+| **Admin** | `admin@medivance.pk` | `A*******3` |
 
 > [!WARNING]
 > Demo Mode stores credentials locally in the browser for academic/testing presentation only. Use **Supabase Mode** with real credentials for production security.
