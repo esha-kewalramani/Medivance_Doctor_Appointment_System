@@ -119,6 +119,40 @@
 
 ---
 
+## Architecture & User Journey
+
+### User Journey
+
+```mermaid
+flowchart LR
+    A[Splash Screen] --> B[Home]
+    B --> C[Inside Gallery / Doctors]
+    B --> D[Live Location]
+    B --> E[Guest Booking /book]
+    B --> F[Voice AI EN/UR/SD]
+    B --> G[Workspace / Login]
+    G --> H[Patient Portal]
+    G --> I[Doctor Portal]
+    G --> J[Admin + Reception Portal]
+```
+
+### System Architecture
+
+```mermaid
+flowchart TB
+    UI["Next.js 14 App Router (React + TypeScript + Tailwind)"] --> MODE{"Supabase keys configured?"}
+    MODE -- No --> LS[("Browser LocalStorage + BroadcastChannel")]
+    MODE -- Yes --> AUTH["Supabase Auth"]
+    MODE -- Yes --> DB[("Supabase Postgres + Row Level Security")]
+    UI --> API["Next.js API Routes"]
+    API --> EMAIL["Resend Email Engine"]
+    API --> WA["1-Click WhatsApp Links"]
+    API --> AI["Voice & Care AI (Gemini / OpenAI / Fallback)"]
+    CRON["Vercel Cron (every 30m)"] --> API
+```
+
+---
+
 ## Tech Stack
 
 - **Framework:** Next.js 14 (App Router), React 18, TypeScript 5.6
@@ -178,7 +212,7 @@ GEMINI_API_KEY=your_gemini_key
 
 | Role | Email | Password |
 | :--- | :--- | :--- |
-| **Patient** | `kewalramaniesha@gmail.com` / `patient@medivance.pk` | `Patient@123` |
+| **Patient** | `patient@medivance.pk` | `Patient@123` |
 | **Doctor** | `doctor@medivance.pk` | `Doctor@123` |
 | **Admin** | `admin@medivance.pk` | `Admin@123` |
 
